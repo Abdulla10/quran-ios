@@ -94,8 +94,8 @@ run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافي
 }
 status=0
 run_tests "$SIM_MAIN" "iPhone-large" || status=1
-run_tests "$SIM_SMALL" "iPhone-small" -only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests || status=1
-run_tests "$SIM_IPAD" "iPad" -only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests || status=1
+run_tests "$SIM_SMALL" "iPhone-small" -only-testing:QuranUITests -skip-testing:QuranUITests/QuranUITests/testLaunchPerformance || status=1
+run_tests "$SIM_IPAD" "iPad" -only-testing:QuranUITests -skip-testing:QuranUITests/QuranUITests/testLaunchPerformance || status=1
 passed=$(grep -c " passed" Reports/test_summary.txt || true)
 failed=$(grep -c " failed" Reports/test_summary.txt || true)
 log "- الحالات الناجحة: $passed • الفاشلة: $failed"

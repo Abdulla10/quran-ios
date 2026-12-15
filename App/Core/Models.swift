@@ -30,8 +30,13 @@ struct Ayah: Identifiable, Hashable {
 
     /// النص دون علامة نهاية الآية ورقمها (للمشاركة النصية فقط، دون تغيير أي حرف من الآية)
     var textWithoutEndMark: String {
-        if let r = text.range(of: "\u{00A0}\u{06DD}") { return String(text[..<r.lowerBound]) }
-        return text
+        // يُبحث على مستوى الرموز (Unicode scalars) لأن ۝ تُدمج مع الرقم بعدها في حرف واحد عند Swift
+        let scalars = Array(text.unicodeScalars)
+        guard let i = scalars.indices.first(where: { $0 + 1 < scalars.count && scalars[$0].value == 0x00A0 && scalars[$0 + 1].value == 0x06DD })
+        else { return text }
+        var out = String.UnicodeScalarView()
+        out.append(contentsOf: scalars[..<i])
+        return String(out)
     }
 }
 

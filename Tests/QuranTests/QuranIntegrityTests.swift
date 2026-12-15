@@ -49,17 +49,26 @@ final class QuranIntegrityTests: XCTestCase {
         let ayat = try store.allAyat()
         for a in ayat {
             XCTAssertEqual(IntegrityEngine.sha256(a.text), a.sha256, "تغيّر نص الآية \(a.sura):\(a.aya)")
-            XCTAssertEqual(a.text.components(separatedBy: "\u{06DD}").count, 2, "علامة نهاية الآية \(a.sura):\(a.aya)")
+            XCTAssertEqual(a.text.unicodeScalars.filter { $0.value == 0x06DD }.count, 1, "علامة نهاية الآية \(a.sura):\(a.aya)")
             XCTAssertFalse(a.text.contains("  "), "مسافة مزدوجة في \(a.sura):\(a.aya)")
             XCTAssertFalse(a.text.hasPrefix(" ") || a.text.hasSuffix(" "))
         }
         XCTAssertEqual(IntegrityEngine.sha256(ayat.map(\.text).joined(separator: "\n")), manifest.ayatCombinedSha256)
     }
 
+    func testShareTextRemovesOnlyTheEndMark() throws {
+        for a in try store.allAyat() {
+            let t = a.textWithoutEndMark
+            XCTAssertTrue(a.text.unicodeScalars.starts(with: t.unicodeScalars), "\(a.sura):\(a.aya)")
+            XCTAssertFalse(t.unicodeScalars.contains { $0.value == 0x06DD })
+            XCTAssertEqual(a.text.unicodeScalars.count - t.unicodeScalars.count, 2 + String(a.aya).count, "\(a.sura):\(a.aya)")
+        }
+    }
+
     func testSajdaPlaces() throws {
         let found = Set(try store.allAyat().filter(\.sajda).map { "\($0.sura):\($0.aya)" })
         XCTAssertEqual(found, Self.sajda)
-        for a in try store.allAyat() { XCTAssertEqual(a.sajda, a.text.contains("\u{06E9}")) }
+        for a in try store.allAyat() { XCTAssertEqual(a.sajda, a.text.unicodeScalars.contains { $0.value == 0x06E9 }) }
     }
 
     func testPagesAndLines() {
