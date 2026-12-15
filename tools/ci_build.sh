@@ -39,7 +39,11 @@ else
 fi
 
 step "2) توليد مشروع Xcode"
-command -v xcodegen >/dev/null || brew install xcodegen
+if ! command -v xcodegen >/dev/null; then
+  curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+    && unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen && export PATH="/tmp/xcodegen/xcodegen/bin:$PATH"
+  command -v xcodegen >/dev/null || brew install xcodegen
+fi
 xcodegen generate
 log "- ✅ تم توليد Quran.xcodeproj"
 
@@ -76,7 +80,11 @@ failed=$(grep -c " failed" Reports/test_summary.txt || true)
 log "- الحالات الناجحة: $passed • الفاشلة: $failed"
 if [ "$status" != "0" ]; then
   log "- ❌ فشلت الاختبارات؛ لن يُنشأ ملف IPA."
-  grep -hE "error:|failed" build/test-*.log | head -50 | sed 's/^/    /' >> "$REPORT" || true
+  echo "::group::أخطاء الترجمة والاختبارات"
+  grep -hE "error:|failed|Fatal|fatal" build/test-*.log | sort -u | head -120 | tee -a "$REPORT" || true
+  echo "--- آخر سطور السجل ---"
+  tail -40 build/test-iPhone-large.log || true
+  echo "::endgroup::"
   exit 1
 fi
 log "- ✅ نجحت جميع الاختبارات على الأحجام الثلاثة"
