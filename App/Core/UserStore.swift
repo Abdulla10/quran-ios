@@ -43,7 +43,7 @@ final class UserStore: ObservableObject {
     @Published private(set) var khatmas: [Khatma] = []
     @Published private(set) var revision = 0
 
-    static func defaultURL() -> URL {
+    nonisolated static func defaultURL() -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("user.sqlite")
