@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 
 RELEASE_GATE="${RELEASE_GATE:-1}"
 SIGNING="${SIGNING:-0}"
+MODE="${MODE:-ipa}"          # ipa: اختبارات السلامة والوحدات ثم IPA • ui: اختبارات الواجهة فقط
+UI_DEVICE="${UI_DEVICE:-large}"
 EXPORT_METHOD="${EXPORT_METHOD:-ad-hoc}"
 mkdir -p Reports build
 REPORT=Reports/build_report.md
@@ -109,9 +111,12 @@ run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافي
   return $st
 }
 status=0
-run_tests "$SIM_MAIN" "iPhone-large" || status=1
-run_tests "$SIM_SMALL" "iPhone-small" -only-testing:QuranUITests -skip-testing:QuranUITests/QuranUITests/testLaunchPerformance || status=1
-run_tests "$SIM_IPAD" "iPad" -only-testing:QuranUITests -skip-testing:QuranUITests/QuranUITests/testLaunchPerformance || status=1
+if [ "$MODE" = "ui" ]; then
+  case "$UI_DEVICE" in small) DEV=$SIM_SMALL;; ipad) DEV=$SIM_IPAD;; *) DEV=$SIM_MAIN;; esac
+  run_tests "$DEV" "UI-$UI_DEVICE" -only-testing:QuranUITests || status=1
+else
+  run_tests "$SIM_MAIN" "unit" -only-testing:QuranTests || status=1
+fi
 passed=$(grep -c " passed" Reports/test_summary.txt || true)
 failed=$(grep -c " failed" Reports/test_summary.txt || true)
 log "- الحالات الناجحة: $passed • الفاشلة: $failed"
@@ -121,11 +126,12 @@ if [ "$status" != "0" ]; then
   grep -hE "error:|failed|Fatal|fatal" build/test-*.log | sort -u | head -120 | tee -a "$REPORT" || true
   grep -hE "Test Case .* failed" Reports/test_summary.txt | head -60 || true
   echo "--- آخر سطور السجل ---"
-  tail -40 build/test-iPhone-large.log || true
+  tail -40 build/test-*.log | tail -60 || true
   echo "::endgroup::"
   exit 1
 fi
-log "- ✅ نجحت جميع الاختبارات على الأحجام الثلاثة"
+log "- ✅ نجحت جميع الاختبارات ($MODE)"
+if [ "$MODE" = "ui" ]; then exit 0; fi
 
 step "4) الأرشفة"
 if [ "$SIGNING" = "1" ]; then

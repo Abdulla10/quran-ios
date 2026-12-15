@@ -17,7 +17,7 @@ defaults:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 100
     env:
       HAS_SIGNING: ${{ secrets.P12_BASE64 != '' }}
     steps:
@@ -51,6 +51,7 @@ jobs:
 
       - name: Build, test and export IPA
         env:
+          MODE: ipa
           RELEASE_GATE: ${{ github.event.inputs.release_gate || '0' }}
           TEAM_ID: ${{ secrets.TEAM_ID }}
           PROFILE_NAME: ${{ secrets.PROFILE_NAME }}
@@ -74,3 +75,24 @@ jobs:
             Reports/*.json
             Reports/test_summary.txt
             build/test-*.log
+
+  ui-tests:
+    runs-on: macos-15-intel
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [large, small, ipad]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: UI tests (${{ matrix.device }})
+        env:
+          MODE: ui
+          UI_DEVICE: ${{ matrix.device }}
+          RELEASE_GATE: "0"
+        run: bash tools/ci_build.sh
