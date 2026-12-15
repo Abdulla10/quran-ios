@@ -1,0 +1,76 @@
+name: Quran
+options:
+  bundleIdPrefix: com.aljaberi
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: ar
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Quran:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "Resources/QuranData/**"
+          - "Resources/Fonts/**"
+          - "Info.plist"
+      - path: App/Resources/QuranData
+        type: folder
+        buildPhase: resources
+      - path: App/Resources/Fonts/QuranHafs.ttf
+        buildPhase: resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: القرآن الكريم
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
+        LSRequiresIPhoneOS: true
+        UIAppFonts: [QuranHafs.ttf]
+        UIBackgroundModes: [audio]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIRequiresFullScreen: false
+        NSLocationWhenInUseUsageDescription: يُستخدم موقعك على الجهاز فقط لحساب مواقيت الصلاة واتجاه القبلة، ولا يُرسل إلى أي جهة.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aljaberi.quran
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+    scheme:
+      testTargets: [QuranTests, QuranUITests]
+      gatherCoverageData: true
+  QuranTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/QuranTests]
+    dependencies:
+      - target: Quran
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aljaberi.quran.tests
+        GENERATE_INFOPLIST_FILE: YES
+  QuranUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/QuranUITests]
+    dependencies:
+      - target: Quran
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aljaberi.quran.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Quran

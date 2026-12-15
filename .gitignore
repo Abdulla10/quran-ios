@@ -1,0 +1,6 @@
+*.xcodeproj/
+build/
+DerivedData/
+Reports/Tests.xcresult/
+.DS_Store
+__pycache__/

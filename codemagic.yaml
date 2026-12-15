@@ -1,0 +1,17 @@
+workflows:
+  quran-ios:
+    name: Quran iOS (IPA)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: latest
+      vars:
+        RELEASE_GATE: "1"
+    scripts:
+      - name: Build, test and export
+        script: bash tools/ci_build.sh
+    artifacts:
+      - build/Quran.ipa
+      - Reports/*.md
+      - Reports/*.json
+      - Reports/test_summary.txt

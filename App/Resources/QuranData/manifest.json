@@ -1,0 +1,42 @@
+{
+  "engine_version": "1.0.0",
+  "generated_at": "2026-12-15T14:57:00+00:00",
+  "status": "PENDING_HUMAN_REVIEW",
+  "source": {
+    "publisher": "مجمع الملك فهد لطباعة المصحف الشريف",
+    "riwaya": "حفص عن عاصم",
+    "file": "hafs-3.0.zip!hafs-3.0/KFGQPC Hafs V30.docx",
+    "sha256": "6e54d8811c82d586fadc1558fede6170954508ec2456db52fe545646d6515676"
+  },
+  "font": {
+    "file": "QuranHafs.ttf",
+    "original": "hafs-3.0.zip!hafs-3.0/KFGQPC Hafs V30.ttf",
+    "sha256": "c9dd7e71a454565b13d89e5e6f2663a918acb0a20a23eea31eccb32a3aeec47a",
+    "postscript_name": "KFGQPCHAFSUthmanicScript-Regula",
+    "family": "KFGQPC Hafs V3"
+  },
+  "database": {
+    "file": "quran.sqlite",
+    "sha256": "d36f9f7b5d806ce30e932797a44bcb03245e496e651cb451482533f5504c34b8"
+  },
+  "search": {
+    "file": "search.sqlite",
+    "sha256": "62edc1ba8093f0f04d7fb3b31d0c11abf588fd1f927d6ab019da3c4384b2c179"
+  },
+  "counts": {
+    "suras": 114,
+    "ayat": 6236,
+    "pages": 604,
+    "juz": 30,
+    "quarters": 208,
+    "quarters_complete": false,
+    "sajdat": 15
+  },
+  "ayat_combined_sha256": "e489b7277e31c5e72147796bbb07e5457409f18db97eb59746c3968cf581cc6f",
+  "lines_combined_sha256": "2f46f5f968d504dec5dfc67891bb6c68d4b8a6a513014d1f5d4588320c977106",
+  "cross_check": {
+    "tanzil_used": false,
+    "tanzil_files": {},
+    "skeleton_differences": null
+  }
+}

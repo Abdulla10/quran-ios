@@ -1,0 +1,73 @@
+import Foundation
+
+struct SuraInfo: Identifiable, Hashable {
+    let id: Int
+    /// الاسم كما ورد في ملف المجمع (مثل «سُورَةُ البَقَرَةِ»)
+    let officialName: String
+    let ayahCount: Int
+    let startPage: Int
+    let hasBasmala: Bool
+
+    /// الاسم دون كلمة «سورة» لعرضه في الفهارس
+    var name: String {
+        officialName.hasPrefix("سُورَةُ ") ? String(officialName.dropFirst("سُورَةُ ".count)) : officialName
+    }
+}
+
+struct Ayah: Identifiable, Hashable {
+    let id: Int
+    let sura: Int
+    let aya: Int
+    /// النص الرسمي كما هو حرفاً بحرف (يتضمن علامة نهاية الآية ورقمها)
+    let text: String
+    let page: Int
+    let juz: Int
+    let rubMark: Bool
+    let sajda: Bool
+    let sha256: String
+
+    var ref: AyahRef { AyahRef(sura: sura, aya: aya) }
+
+    /// النص دون علامة نهاية الآية ورقمها (للمشاركة النصية فقط، دون تغيير أي حرف من الآية)
+    var textWithoutEndMark: String {
+        if let r = text.range(of: "\u{00A0}\u{06DD}") { return String(text[..<r.lowerBound]) }
+        return text
+    }
+}
+
+struct AyahRef: Hashable, Codable {
+    let sura: Int
+    let aya: Int
+}
+
+struct PageLine: Identifiable, Hashable {
+    enum Kind: String { case header, basmala, text }
+    var id: Int { page * 100 + line }
+    let page: Int
+    let line: Int
+    let kind: Kind
+    let sura: Int
+    let firstAyahID: Int?
+    let text: String
+}
+
+struct JuzInfo: Identifiable, Hashable {
+    let id: Int
+    let start: Ayah
+}
+
+/// مقطع من سطر ينتمي إلى آية واحدة (بوحدات UTF-16 لاستخدامه مع CoreText)
+struct AyahSegment: Hashable {
+    let ayahID: Int
+    let range: NSRange
+}
+
+enum ArabicNumber {
+    private static let formatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "ar")
+        f.numberStyle = .none
+        return f
+    }()
+    static func string(_ n: Int) -> String { formatter.string(from: NSNumber(value: n)) ?? "\(n)" }
+}

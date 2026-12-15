@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# بناء التطبيق على macOS (GitHub Actions أو Codemagic أو جهاز Mac)
+#   RELEASE_GATE=1  : يمنع الإصدار إذا لم يُعتمد النص بعد المراجعة البشرية (افتراضي)
+#   RELEASE_GATE=0  : يسمح ببناء نسخة معاينة تُظهر شريط «نسخة معاينة» داخل التطبيق
+#   SIGNING=1       : توقيع وتصدير IPA قابل للتثبيت (يتطلب شهادة وملف تعريف)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+RELEASE_GATE="${RELEASE_GATE:-1}"
+SIGNING="${SIGNING:-0}"
+EXPORT_METHOD="${EXPORT_METHOD:-ad-hoc}"
+mkdir -p Reports build
+REPORT=Reports/build_report.md
+start=$(date -u +%s)
+
+log() { echo "$1" | tee -a "$REPORT"; }
+: > "$REPORT"
+log "# تقرير عملية البناء"
+log ""
+log "- التاريخ: $(date -u '+%Y-%m-%d %H:%M UTC')"
+log "- Xcode: $(xcodebuild -version | tr '\n' ' ')"
+log "- macOS: $(sw_vers -productVersion)"
+log "- بوابة الاعتماد: $RELEASE_GATE • التوقيع: $SIGNING"
+log ""
+
+step() { log "## $1"; }
+
+step "1) استيراد النص القرآني الرسمي والتحقق منه"
+python3 -m pip install --quiet lxml fonttools || python3 -m pip install --quiet --break-system-packages lxml fonttools
+gate_flag=""
+[ "$RELEASE_GATE" = "1" ] && gate_flag="--require-approved"
+if python3 tools/quran_import.py --source OfficialSource --out App/Resources/QuranData \
+     --fonts App/Resources/Fonts --report Reports $gate_flag; then
+  log "- ✅ نجح التدقيق ($(python3 -c "import json;print(json.load(open('App/Resources/QuranData/manifest.json'))['status'])"))"
+else
+  code=$?
+  log "- ❌ توقف البناء: فشل التدقيق أو المصدر غير معتمد (رمز $code). راجع Reports/quran_integrity_report.md"
+  exit $code
+fi
+
+step "2) توليد مشروع Xcode"
+command -v xcodegen >/dev/null || brew install xcodegen
+xcodegen generate
+log "- ✅ تم توليد Quran.xcodeproj"
+
+step "3) الاختبارات"
+# اختيار محاكيات بأحجام مختلفة: آيفون صغير، آيفون كبير، آيباد
+read -r SIM_MAIN SIM_SMALL SIM_IPAD < <(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+devs=[x for k,v in d.items() if 'iOS' in k for x in v]
+phones=[x for x in devs if x['name'].startswith('iPhone')]
+pads=[x for x in devs if x['name'].startswith('iPad')]
+big=[x for x in phones if 'Pro Max' in x['name'] or 'Plus' in x['name']] or phones
+small=[x for x in phones if 'SE' in x['name'] or 'mini' in x['name']] or [p for p in phones if p['name'].endswith(('16','15','16e'))] or phones
+print(big[-1]['udid'], small[-1]['udid'], (pads[-1] if pads else phones[0])['udid'])")
+name_of() { xcrun simctl list devices | grep "$1" | head -1 | sed 's/ (.*//' | xargs; }
+log "- المحاكي الرئيسي: $(name_of $SIM_MAIN) • الصغير: $(name_of $SIM_SMALL) • الآيباد: $(name_of $SIM_IPAD)"
+rm -rf Reports/Tests*.xcresult
+: > Reports/test_summary.txt
+run_tests() {   # $1 المعرّف  $2 الاسم  $3 خيارات إضافية
+  set +e
+  xcodebuild test -project Quran.xcodeproj -scheme Quran -destination "id=$1" \
+    -resultBundlePath "Reports/Tests-$2.xcresult" CODE_SIGNING_ALLOWED=NO $3 2>&1 | tee "build/test-$2.log" \
+    | grep -E "^(Test Case|Executed|\*\*)" | sed "s/^/[$2] /" >> Reports/test_summary.txt
+  local st=${PIPESTATUS[0]}
+  set -e
+  return $st
+}
+status=0
+run_tests "$SIM_MAIN" "iPhone-large" "" || status=1
+run_tests "$SIM_SMALL" "iPhone-small" "-only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests" || status=1
+run_tests "$SIM_IPAD" "iPad" "-only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests" || status=1
+passed=$(grep -c " passed" Reports/test_summary.txt || true)
+failed=$(grep -c " failed" Reports/test_summary.txt || true)
+log "- الحالات الناجحة: $passed • الفاشلة: $failed"
+if [ "$status" != "0" ]; then
+  log "- ❌ فشلت الاختبارات؛ لن يُنشأ ملف IPA."
+  grep -hE "error:|failed" build/test-*.log | head -50 | sed 's/^/    /' >> "$REPORT" || true
+  exit 1
+fi
+log "- ✅ نجحت جميع الاختبارات على الأحجام الثلاثة"
+
+step "4) الأرشفة"
+if [ "$SIGNING" = "1" ]; then
+  xcodebuild archive -project Quran.xcodeproj -scheme Quran -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath build/Quran.xcarchive \
+    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
+    CODE_SIGN_IDENTITY="${CODE_SIGN_IDENTITY:-Apple Distribution}" \
+    PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" | tee build/archive.log | tail -5
+  sed -e "s/__TEAM_ID__/$TEAM_ID/" -e "s/__PROFILE_NAME__/$PROFILE_NAME/" \
+      "ExportOptions/ExportOptions-$EXPORT_METHOD.plist" > build/ExportOptions.plist
+  xcodebuild -exportArchive -archivePath build/Quran.xcarchive -exportPath build/export \
+    -exportOptionsPlist build/ExportOptions.plist | tail -5
+  cp build/export/*.ipa build/Quran.ipa
+  log "- ✅ IPA موقّع ($EXPORT_METHOD)"
+else
+  xcodebuild archive -project Quran.xcodeproj -scheme Quran -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath build/Quran.xcarchive \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee build/archive.log | tail -5
+  bash tools/package_unsigned_ipa.sh build/Quran.xcarchive build/Quran.ipa
+  log "- ✅ IPA غير موقّع (يحتاج توقيعاً قبل التثبيت)"
+fi
+
+step "5) التحقق من ملف IPA"
+unzip -l build/Quran.ipa | grep -E "Quran.app/(Quran|QuranHafs.ttf|QuranData/quran.sqlite|Info.plist)$" | sed 's/^/    /' >> "$REPORT" || true
+tmp=$(mktemp -d); unzip -q build/Quran.ipa -d "$tmp"
+inner=$(shasum -a 256 "$tmp/Payload/Quran.app/QuranData/quran.sqlite" | cut -d' ' -f1)
+expected=$(python3 -c "import json;print(json.load(open('App/Resources/QuranData/manifest.json'))['database']['sha256'])")
+if [ "$inner" != "$expected" ]; then log "- ❌ بصمة قاعدة النص داخل IPA لا تطابق"; exit 1; fi
+log "- ✅ بصمة قاعدة النص داخل IPA مطابقة: \`$inner\`"
+log "- حجم IPA: $(du -h build/Quran.ipa | cut -f1)"
+log "- SHA-256 للملف: \`$(shasum -a 256 build/Quran.ipa | cut -d' ' -f1)\`"
+log "- المدة: $(( $(date -u +%s) - start )) ثانية"
