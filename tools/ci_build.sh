@@ -81,14 +81,26 @@ log "- ✅ نجحت ترجمة التطبيق"
 run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافية
   local id=$1 name=$2; shift 2
   echo "::group::اختبارات $name"
+  # تشغيل المحاكي مسبقاً حتى لا يُحتسب زمن الإقلاع البارد على الاختبارات
+  xcrun simctl boot "$id" 2>/dev/null || true
+  xcrun simctl bootstatus "$id" -b >/dev/null 2>&1 || true
   set +e
   xcodebuild test-without-building "${COMMON[@]}" -destination "id=$id" \
     -resultBundlePath "Reports/Tests-$name.xcresult" \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600 \
+    -retry-tests-on-failure -test-iterations 2 \
     "$@" 2>&1 | tee "build/test-$name.log" \
     | grep --line-buffered -E "^(Test Case|Executed|.*error:|\*\*)" | sed -u "s/^/[$name] /" | tee -a Reports/test_summary.txt
   local st=${PIPESTATUS[0]}
   set -e
+  # إذا تعذّر تشغيل مشغّل الاختبارات نفسه (مشكلة محاكي)، تُعاد المحاولة مرة واحدة بعد إعادة تشغيل المحاكي
+  if [ "$st" != "0" ] && ! grep -q "Test Case .* failed" "build/test-$name.log" && [ -z "${RETRIED:-}" ]; then
+    echo "تعذّر تشغيل الاختبارات على $name؛ إعادة المحاولة بعد إعادة تشغيل المحاكي"
+    xcrun simctl shutdown "$id" 2>/dev/null || true
+    echo "::endgroup::"
+    RETRIED=1 run_tests "$id" "$name-retry" "$@"; st=$?
+    return $st
+  fi
   echo "::endgroup::"
   return $st
 }

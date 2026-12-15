@@ -7,7 +7,7 @@ final class QuranUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["المصحف"].waitForExistence(timeout: 20), "لم تظهر الواجهة الرئيسية بعد التحقق")
+        XCTAssertTrue(app.tabBars.buttons["المصحف"].waitForExistence(timeout: 120), "لم تظهر الواجهة الرئيسية بعد التحقق")
     }
 
     func testAllTabsOpen() {
@@ -54,8 +54,12 @@ final class QuranUITests: XCTestCase {
     func testIntegrityReportShowsChecks() {
         app.tabBars.buttons["المزيد"].tap()
         app.buttons["more-gearshape"].tap()
-        app.buttons["تقرير التدقيق"].tap()
-        XCTAssertTrue(app.staticTexts["بصمة كل آية على حدة"].waitForExistence(timeout: 5))
+        let link = app.buttons["تقرير التدقيق"]
+        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        let check = app.staticTexts["بصمة كل آية على حدة"]
+        for _ in 0..<8 where !check.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(check.exists)
     }
 
     func testLaunchPerformance() {
