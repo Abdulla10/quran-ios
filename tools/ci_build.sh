@@ -60,21 +60,42 @@ small=[x for x in phones if 'SE' in x['name'] or 'mini' in x['name']] or [p for 
 print(big[-1]['udid'], small[-1]['udid'], (pads[-1] if pads else phones[0])['udid'])")
 name_of() { xcrun simctl list devices | grep "$1" | head -1 | sed 's/ (.*//' | xargs; }
 log "- المحاكي الرئيسي: $(name_of $SIM_MAIN) • الصغير: $(name_of $SIM_SMALL) • الآيباد: $(name_of $SIM_IPAD)"
-rm -rf Reports/Tests*.xcresult
+rm -rf Reports/Tests*.xcresult build/DerivedData
 : > Reports/test_summary.txt
-run_tests() {   # $1 المعرّف  $2 الاسم  $3 خيارات إضافية
+COMMON=(-project Quran.xcodeproj -scheme Quran -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO)
+
+echo "::group::ترجمة التطبيق والاختبارات"
+set +e
+xcodebuild build-for-testing "${COMMON[@]}" -destination "id=$SIM_MAIN" 2>&1 | tee build/build-for-testing.log \
+  | grep --line-buffered -E "error:|\*\* (TEST BUILD|BUILD)"
+bst=${PIPESTATUS[0]}
+set -e
+echo "::endgroup::"
+if [ "$bst" != "0" ]; then
+  log "- ❌ فشلت الترجمة:"
+  grep -E "error:" build/build-for-testing.log | sort -u | head -80 | tee -a "$REPORT"
+  exit 1
+fi
+log "- ✅ نجحت ترجمة التطبيق"
+
+run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافية
+  local id=$1 name=$2; shift 2
+  echo "::group::اختبارات $name"
   set +e
-  xcodebuild test -project Quran.xcodeproj -scheme Quran -destination "id=$1" \
-    -resultBundlePath "Reports/Tests-$2.xcresult" CODE_SIGNING_ALLOWED=NO $3 2>&1 | tee "build/test-$2.log" \
-    | grep -E "^(Test Case|Executed|\*\*)" | sed "s/^/[$2] /" >> Reports/test_summary.txt
+  xcodebuild test-without-building "${COMMON[@]}" -destination "id=$id" \
+    -resultBundlePath "Reports/Tests-$name.xcresult" \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600 \
+    "$@" 2>&1 | tee "build/test-$name.log" \
+    | grep --line-buffered -E "^(Test Case|Executed|.*error:|\*\*)" | sed -u "s/^/[$name] /" | tee -a Reports/test_summary.txt
   local st=${PIPESTATUS[0]}
   set -e
+  echo "::endgroup::"
   return $st
 }
 status=0
-run_tests "$SIM_MAIN" "iPhone-large" "" || status=1
-run_tests "$SIM_SMALL" "iPhone-small" "-only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests" || status=1
-run_tests "$SIM_IPAD" "iPad" "-only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests" || status=1
+run_tests "$SIM_MAIN" "iPhone-large" || status=1
+run_tests "$SIM_SMALL" "iPhone-small" -only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests || status=1
+run_tests "$SIM_IPAD" "iPad" -only-testing:QuranUITests -only-testing:QuranTests/ArabicRenderingTests || status=1
 passed=$(grep -c " passed" Reports/test_summary.txt || true)
 failed=$(grep -c " failed" Reports/test_summary.txt || true)
 log "- الحالات الناجحة: $passed • الفاشلة: $failed"
@@ -82,6 +103,7 @@ if [ "$status" != "0" ]; then
   log "- ❌ فشلت الاختبارات؛ لن يُنشأ ملف IPA."
   echo "::group::أخطاء الترجمة والاختبارات"
   grep -hE "error:|failed|Fatal|fatal" build/test-*.log | sort -u | head -120 | tee -a "$REPORT" || true
+  grep -hE "Test Case .* failed" Reports/test_summary.txt | head -60 || true
   echo "--- آخر سطور السجل ---"
   tail -40 build/test-iPhone-large.log || true
   echo "::endgroup::"

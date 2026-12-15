@@ -17,7 +17,7 @@ defaults:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       HAS_SIGNING: ${{ secrets.P12_BASE64 != '' }}
     steps:
