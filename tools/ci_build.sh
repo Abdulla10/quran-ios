@@ -50,14 +50,18 @@ log "- ✅ تم توليد Quran.xcodeproj"
 step "3) الاختبارات"
 # اختيار محاكيات بأحجام مختلفة: آيفون صغير، آيفون كبير، آيباد
 read -r SIM_MAIN SIM_SMALL SIM_IPAD < <(xcrun simctl list devices available -j | python3 -c "
-import json,sys
+import json,sys,re
 d=json.load(sys.stdin)['devices']
-devs=[x for k,v in d.items() if 'iOS' in k for x in v]
+def ver(k):
+    m=re.search(r'iOS-(\d+)-(\d+)',k); return (int(m.group(1)),int(m.group(2))) if m else (0,0)
+# أحدث نظام iOS مثبت فقط، حتى يتوافق مع Xcode المستخدم
+key=max((k for k in d if 'iOS' in k and d[k]), key=ver)
+devs=d[key]
 phones=[x for x in devs if x['name'].startswith('iPhone')]
 pads=[x for x in devs if x['name'].startswith('iPad')]
 big=[x for x in phones if 'Pro Max' in x['name'] or 'Plus' in x['name']] or phones
-small=[x for x in phones if 'SE' in x['name'] or 'mini' in x['name']] or [p for p in phones if p['name'].endswith(('16','15','16e'))] or phones
-print(big[-1]['udid'], small[-1]['udid'], (pads[-1] if pads else phones[0])['udid'])")
+small=[x for x in phones if 'SE' in x['name'] or 'mini' in x['name'] or x['name'].endswith('e')] or phones
+print(big[-1]['udid'], small[0]['udid'], (pads[0] if pads else phones[0])['udid'])")
 name_of() { xcrun simctl list devices | grep "$1" | head -1 | sed 's/ (.*//' | xargs; }
 log "- المحاكي الرئيسي: $(name_of $SIM_MAIN) • الصغير: $(name_of $SIM_SMALL) • الآيباد: $(name_of $SIM_IPAD)"
 rm -rf Reports/Tests*.xcresult build/DerivedData
@@ -95,7 +99,7 @@ run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافي
   set -e
   # إذا تعذّر تشغيل مشغّل الاختبارات نفسه (مشكلة محاكي)، تُعاد المحاولة مرة واحدة بعد إعادة تشغيل المحاكي
   if [ "$st" != "0" ] && ! grep -q "Test Case .* failed" "build/test-$name.log" && [ -z "${RETRIED:-}" ]; then
-    echo "تعذّر تشغيل الاختبارات على $name؛ إعادة المحاولة بعد إعادة تشغيل المحاكي"
+    echo "تعذّر تشغيل الاختبارات على ${name}: إعادة المحاولة بعد إعادة تشغيل المحاكي"
     xcrun simctl shutdown "$id" 2>/dev/null || true
     echo "::endgroup::"
     RETRIED=1 run_tests "$id" "$name-retry" "$@"; st=$?
