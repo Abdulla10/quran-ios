@@ -122,4 +122,40 @@ final class QuranUITests: XCTestCase {
     func testLaunchPerformance() {
         measure(metrics: [XCTApplicationLaunchMetric()]) { XCUIApplication().launch() }
     }
+
+    /// الاستماع: تشغيل سورة يُظهر المشغل المصغر، ويفتح واجهة التشغيل الكاملة بخياراتها
+    func testListeningMiniAndFullPlayer() {
+        tab(app, "الاستماع").tap()
+        let play = app.buttons["play-sura-1"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        play.tap()
+        let mini = app.buttons["mini-player"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 10), "المشغل المصغر يظهر أثناء التلاوة")
+        tab(app, "الفهرس").tap()
+        XCTAssertTrue(mini.waitForExistence(timeout: 5), "المشغل المصغر يبقى ظاهراً عند التنقل")
+        mini.tap()
+        XCTAssertTrue(app.staticTexts["player-position"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["rate-menu"].exists || app.otherElements["rate-menu"].exists)
+        XCTAssertTrue(app.buttons["sleep-menu"].exists || app.otherElements["sleep-menu"].exists)
+        app.buttons["إغلاق"].firstMatch.tap()
+        app.buttons["إيقاف التلاوة"].firstMatch.tap()
+        XCTAssertFalse(mini.waitForExistence(timeout: 2))
+    }
+
+    /// قوائم الاستماع: إنشاء قائمة من سورتين وظهورها
+    func testCreatePlaylist() {
+        tab(app, "الاستماع").tap()
+        let link = app.buttons["playlists-link"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        link.tap()
+        app.buttons["new-playlist"].firstMatch.tap()
+        let name = app.textFields["playlist-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Test 1")
+        app.buttons["pick-sura-1"].firstMatch.tap()
+        app.buttons["pick-sura-2"].firstMatch.tap()
+        app.buttons["save-playlist"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Test 1"].waitForExistence(timeout: 5))
+    }
 }

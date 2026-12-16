@@ -42,4 +42,15 @@ enum SearchNormalizer {
     static func loose(_ s: String) -> String {
         normalize(s).replacingOccurrences(of: "\u{0627}", with: "")
     }
+
+    /// تحويل الأرقام العربية الهندية والفارسية إلى أرقام غربية (للبحث برقم السورة أو الصفحة)
+    static func westernDigits(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.map { u -> Unicode.Scalar in
+            switch u.value {
+            case 0x0660...0x0669: return Unicode.Scalar(u.value - 0x0660 + 0x30)!
+            case 0x06F0...0x06F9: return Unicode.Scalar(u.value - 0x06F0 + 0x30)!
+            default: return u
+            }
+        })).trimmingCharacters(in: .whitespaces)
+    }
 }

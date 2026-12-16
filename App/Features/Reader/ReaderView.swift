@@ -45,6 +45,7 @@ struct ReaderView: View {
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(fullScreen)
             .toolbar { if sizeClass != .regular { toolbarContent } }
+            .miniPlayer(store: store, hidden: fullScreen)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if sizeClass == .regular && !fullScreen { iPadControls }
             }

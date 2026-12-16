@@ -59,15 +59,19 @@ struct MainTabs: View {
                 .tabItem { Label("المصحف", systemImage: "book.closed.fill") }
                 .tag(AppTab.mushaf)
             IndexView(store: store, user: user)
+                .miniPlayer(store: store)
                 .tabItem { Label("الفهرس", systemImage: "list.bullet.rectangle") }
                 .tag(AppTab.index)
             SearchView(store: store)
+                .miniPlayer(store: store)
                 .tabItem { Label("البحث", systemImage: "magnifyingglass") }
                 .tag(AppTab.search)
             ListenView(store: store)
+                .miniPlayer(store: store)
                 .tabItem { Label("الاستماع", systemImage: "headphones") }
                 .tag(AppTab.listen)
             MoreView(store: store, user: user)
+                .miniPlayer(store: store)
                 .tabItem { Label("المزيد", systemImage: "square.grid.2x2.fill") }
                 .tag(AppTab.more)
         }

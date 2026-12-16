@@ -75,4 +75,21 @@ enum ArabicNumber {
         return f
     }()
     static func string(_ n: Int) -> String { formatter.string(from: NSNumber(value: n)) ?? "\(n)" }
+
+    /// رقم بخانة عشرية واحدة بالأرقام العربية
+    static func decimal(_ x: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "ar_SA@numbers=arab")
+        f.minimumFractionDigits = 1
+        f.maximumFractionDigits = 1
+        return f.string(from: NSNumber(value: x)) ?? String(format: "%.1f", x)
+    }
+
+    /// مدة بصيغة دقائق:ثوانٍ بالأرقام العربية
+    static func time(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "٠:٠٠" }
+        let t = Int(seconds.rounded(.down))
+        let sec = t % 60
+        return "\(string(t / 60)):\(sec < 10 ? "٠" : "")\(string(sec))"
+    }
 }

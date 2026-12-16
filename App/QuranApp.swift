@@ -5,6 +5,7 @@ import UIKit
 struct QuranApp: App {
     @StateObject private var app = AppState()
     @StateObject private var audio = AudioPlayer()
+    @StateObject private var downloader = AudioDownloader()
 
     init() {
         let tab = UITabBarAppearance()
@@ -20,6 +21,7 @@ struct QuranApp: App {
             RootView()
                 .environmentObject(app)
                 .environmentObject(audio)
+                .environmentObject(downloader)
         }
     }
 }
