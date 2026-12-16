@@ -12,6 +12,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var timeZone: TimeZone = .current
     @Published private(set) var errorMessage: String?
     private let manager = CLLocationManager()
+    private var retries = 0
 
     override init() {
         status = .notDetermined
@@ -52,6 +53,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         guard let loc = locations.last else { return }
         Task { @MainActor in
             self.location = loc
+            self.retries = 0
             self.errorMessage = nil
             if let p = try? await CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "ar")).first {
                 self.placeName = [p.locality, p.country].compactMap { $0 }.joined(separator: "، ")
@@ -65,7 +67,19 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in self.errorMessage = "تعذر تحديد الموقع: \(error.localizedDescription)" }
+        let code = (error as? CLError)?.code
+        Task { @MainActor in
+            // «الموقع غير معروف بعد» خطأ مؤقت حسب توثيق Apple: تُعاد المحاولة تلقائياً
+            if code == .locationUnknown, self.retries < 5 {
+                self.retries += 1
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                self.manager.requestLocation()
+                return
+            }
+            self.errorMessage = code == .denied
+                ? "إذن الموقع مرفوض. يمكنك تفعيله من الإعدادات > الخصوصية > خدمات الموقع."
+                : "تعذر تحديد الموقع الآن. تأكد من تفعيل خدمات الموقع ثم أعد المحاولة."
+        }
     }
 
     nonisolated func locationManagerShouldDisplayHeadingCalibration(_ m: CLLocationManager) -> Bool { true }
