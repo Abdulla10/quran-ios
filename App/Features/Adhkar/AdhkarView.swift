@@ -92,54 +92,180 @@ struct AdhkarListView: View {
     }
 }
 
+/// الأذكار صفحة صفحة: كل ذكر في صفحة، تقلب بالسحب، والذكر اللي له عدد
+/// تضغط عليه، ولما يكتمل العدد ينتقل تلقائياً للذكر التالي.
 struct DhikrCategoryView: View {
     let category: DhikrCategory
     let store: QuranStore
     @State private var counts: [String: Int] = [:]
+    @State private var page = 0
+
+    private var total: Int { category.items.count }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 14) {
-                ForEach(category.items) { item in card(item) }
+        VStack(spacing: 0) {
+            header
+            TabView(selection: $page) {
+                ForEach(Array(category.items.enumerated()), id: \.offset) { i, item in
+                    DhikrPage(item: item, store: store, done: counts[item.id, default: 0]) {
+                        count(item, at: i)
+                    }
+                    .tag(i)
+                }
+                FinishedPage(title: category.title) {
+                    counts = [:]
+                    withAnimation { page = 0 }
+                }
+                .tag(total)
             }
-            .padding()
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .animation(.easeInOut(duration: 0.35), value: page)
         }
-        .background(Color.qBackground)
+        .background(Color.qBackground.ignoresSafeArea())
         .navigationTitle(category.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func card(_ item: DhikrItem) -> some View {
-        let done = counts[item.id, default: 0]
-        let finished = done >= item.count
-        return VStack(alignment: .leading, spacing: 10) {
-            if let r = item.quran {
-                if r.from == 1, let s = store.sura(r.sura), s.hasBasmala {
-                    Text(store.basmala).font(QuranFont.swiftUI(22)).frame(maxWidth: .infinity)
-                }
-                Text(store.ayat(sura: r.sura, from: r.from, to: r.to).map(\.text).joined(separator: " "))
-                    .font(QuranFont.swiftUI(24)).lineSpacing(10)
-            } else if let t = item.text {
-                Text(t).font(.title3).lineSpacing(8)
-            }
+    private var header: some View {
+        VStack(spacing: 6) {
             HStack {
-                if let s = item.source { Text(s).font(.caption).foregroundColor(.qSecondary) }
+                Text(page < total ? "\(ArabicNumber.string(page + 1)) من \(ArabicNumber.string(total))" : "تم بحمد الله")
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.qSecondary)
+                    .accessibilityIdentifier("dhikr-page-label")
                 Spacer()
-                Button {
-                    if !finished {
-                        counts[item.id] = done + 1
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    }
-                } label: {
-                    Text(finished ? "✓" : "\(ArabicNumber.string(done)) / \(ArabicNumber.string(item.count))")
-                        .font(.subheadline.weight(.bold))
-                        .padding(.horizontal, 14).padding(.vertical, 6)
-                        .background(Capsule().fill(finished ? Color.qGold : Color.qPrimary))
-                        .foregroundColor(.white)
+                Text("اسحب للانتقال").font(.caption).foregroundColor(.qSecondary)
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.qGold.opacity(0.2))
+                    Capsule().fill(Color.qGold).frame(width: g.size.width * CGFloat(min(page, total)) / CGFloat(max(total, 1)))
                 }
             }
+            .frame(height: 5)
+            .environment(\.layoutDirection, .rightToLeft)
         }
-        .foregroundColor(.qText)
-        .qCard()
-        .opacity(finished ? 0.7 : 1)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+    }
+
+    private func count(_ item: DhikrItem, at i: Int) {
+        let done = counts[item.id, default: 0]
+        guard done < item.count else { advance(from: i); return }
+        counts[item.id] = done + 1
+        if done + 1 >= item.count {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { advance(from: i) }
+        } else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+
+    private func advance(from i: Int) {
+        guard page == i else { return }   // المستخدم انتقل بنفسه
+        withAnimation { page = min(i + 1, total) }
+    }
+}
+
+private struct DhikrPage: View {
+    let item: DhikrItem
+    let store: QuranStore
+    let done: Int
+    let onTap: () -> Void
+
+    private var finished: Bool { done >= item.count }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScrollView {
+                VStack(spacing: 12) {
+                    if let s = item.source {
+                        Text(s).font(.headline).foregroundColor(.qGoldText)
+                    }
+                    VStack(spacing: 10) {
+                        if let r = item.quran {
+                            if r.from == 1, let s = store.sura(r.sura), s.hasBasmala {
+                                Text(store.basmala).font(QuranFont.swiftUI(22)).frame(maxWidth: .infinity)
+                            }
+                            Text(store.ayat(sura: r.sura, from: r.from, to: r.to).map(\.text).joined(separator: " "))
+                                .font(QuranFont.swiftUI(26)).lineSpacing(14)
+                                .multilineTextAlignment(.center)
+                        } else if let t = item.text {
+                            Text(t).font(.title3).lineSpacing(10).multilineTextAlignment(.center)
+                        }
+                    }
+                    .foregroundColor(.qText)
+                    .padding(20)
+                    .frame(maxWidth: .infinity)
+                    .qCard()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .frame(maxWidth: 700)
+                .frame(maxWidth: .infinity)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { onTap() }
+            counter
+                .padding(.bottom, 18)
+        }
+    }
+
+    private var counter: some View {
+        Button(action: onTap) {
+            ZStack {
+                Circle().fill(finished ? Color.qGold : Color.qEmerald)
+                Circle().trim(from: 0, to: CGFloat(min(done, item.count)) / CGFloat(max(item.count, 1)))
+                    .stroke(Color.qGold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4)
+                VStack(spacing: 2) {
+                    if finished {
+                        Image(systemName: "checkmark").font(.title.weight(.bold))
+                    } else if item.count > 1 {
+                        Text(ArabicNumber.string(item.count - done)).font(.system(size: 34, weight: .bold))
+                        Text("متبقي").font(.caption2)
+                    } else {
+                        Text("التالي").font(.headline)
+                    }
+                }
+                .foregroundColor(finished ? .qNight : .white)
+            }
+            .frame(width: 96, height: 96)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(finished ? "اكتمل، الانتقال للتالي" : item.count > 1 ? "عدّ، متبقي \(item.count - done)" : "التالي")
+        .accessibilityIdentifier("dhikr-counter")
+    }
+}
+
+private struct FinishedPage: View {
+    let title: String
+    let restart: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            ZStack {
+                Circle().fill(Color.qEmerald)
+                EightPointStar().stroke(Color.qGold, lineWidth: 2).padding(22)
+                Image(systemName: "checkmark").font(.system(size: 40, weight: .bold)).foregroundColor(.qGold)
+            }
+            .frame(width: 130, height: 130)
+            .accessibilityHidden(true)
+            Text("أتممت \(title)").font(.title2.weight(.bold)).foregroundColor(.qText)
+            Text("تقبّل الله منك").font(.headline).foregroundColor(.qGoldText)
+            HStack(spacing: 12) {
+                Button("من البداية", action: restart)
+                    .buttonStyle(.bordered).tint(.qPrimary)
+                Button("رجوع") { dismiss() }
+                    .buttonStyle(.borderedProminent).tint(.qPrimary)
+                    .accessibilityIdentifier("dhikr-done")
+            }
+            .controlSize(.large)
+            Spacer()
+        }
+        .padding()
     }
 }

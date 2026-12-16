@@ -174,4 +174,27 @@ final class QuranUITests: XCTestCase {
         app.buttons["save-playlist"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Test 1"].waitForExistence(timeout: 5))
     }
+
+    /// الأذكار صفحة صفحة: آية الكرسي ثم الإخلاص، والضغط ثلاث مرات ينقل تلقائياً للذكر التالي
+    func testAdhkarPagesAutoAdvanceAfterCount() {
+        tab(app, "المزيد").tap()
+        let tile = app.descendants(matching: .any)["more-sun.and.horizon"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        tile.tap()
+        let morning = app.buttons["أذكار الصباح"]
+        XCTAssertTrue(morning.waitForExistence(timeout: 5))
+        morning.tap()
+        let label = app.staticTexts["dhikr-page-label"]
+        XCTAssertTrue(label.waitForExistence(timeout: 5))
+        XCTAssertEqual(label.label, "١ من ٤")
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()   // آية الكرسي مرة واحدة
+        expectation(for: NSPredicate(format: "label == %@", "٢ من ٤"), evaluatedWith: label)
+        waitForExpectations(timeout: 5)
+        for _ in 0..<3 {
+            app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()
+            usleep(300_000)
+        }
+        expectation(for: NSPredicate(format: "label == %@", "٣ من ٤"), evaluatedWith: label)
+        waitForExpectations(timeout: 5)
+    }
 }
