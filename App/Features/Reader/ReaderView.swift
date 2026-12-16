@@ -44,7 +44,10 @@ struct ReaderView: View {
             .toolbar(fullScreen ? .hidden : .visible, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(fullScreen)
-            .toolbar { toolbarContent }
+            .toolbar { if sizeClass != .regular { toolbarContent } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if sizeClass == .regular && !fullScreen { iPadControls }
+            }
             .overlay(alignment: .top) {
                 if let toast {
                     Text(toast)
@@ -153,6 +156,45 @@ struct ReaderView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
             withAnimation { if toast == text { toast = nil } }
         }
+    }
+
+    /// في الآيباد (iOS 18) شريط التبويبات العلوي يغطي أزرار شريط التنقل فلا تستقبل الضغط،
+    /// لذلك نعرض الأزرار في صف مستقل تحته.
+    private var iPadControls: some View {
+        HStack(spacing: 8) {
+            Group {
+                Button { showGoTo = true } label: { Image(systemName: "arrow.uturn.left.circle").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("انتقال إلى آية أو صفحة")
+                Button { withAnimation { fullScreen = true } } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("ملء الشاشة")
+            }
+            Spacer()
+            Text(currentSuraForPage?.name ?? "").font(.headline).foregroundColor(.qPrimary)
+            Spacer()
+            Button { modeRaw = (mode == .mushaf ? ReaderMode.text : .mushaf).rawValue } label: {
+                Image(systemName: mode == .mushaf ? "text.alignright" : "book").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(mode == .mushaf ? "القراءة النصية" : "عرض المصحف")
+            bookmarkButton
+        }
+        .font(.title3)
+        .buttonStyle(.plain)
+        .foregroundColor(.qPrimary)
+        .labelStyle(.iconOnly)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 4)
+        .background(Color.qBackground)
+    }
+
+    private var bookmarkButton: some View {
+        Button { toggleBookmark() } label: {
+            Image(systemName: pageBookmark == nil ? "bookmark" : "bookmark.fill")
+                .foregroundColor(pageBookmark == nil ? .qPrimary : .qGold)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(pageBookmark == nil ? "إضافة علامة مرجعية للصفحة" : "إزالة العلامة المرجعية للصفحة")
+        .accessibilityIdentifier("bookmark-page")
     }
 
     @ToolbarContentBuilder
