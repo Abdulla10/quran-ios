@@ -81,7 +81,7 @@ struct PreviewBanner: View {
             .foregroundColor(.black)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 3)
-            .background(Color.qGold.opacity(0.9))
+            .background(Color.qGold.opacity(0.9), ignoresSafeAreaEdges: [])
     }
 }
 
