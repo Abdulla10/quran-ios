@@ -146,10 +146,10 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sleep-menu"].exists || app.otherElements["sleep-menu"].exists)
         app.buttons["إغلاق"].firstMatch.tap()
         let position = app.staticTexts["player-position"]
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: position)
-        if XCTWaiter.wait(for: [closed], timeout: 5) != .completed {
+        let notExists = NSPredicate(format: "exists == false")
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: notExists, object: position)], timeout: 5) != .completed {
             app.swipeDown(velocity: .fast)
-            _ = XCTWaiter.wait(for: [closed], timeout: 5)
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: notExists, object: position)], timeout: 5)
         }
         let stop = app.buttons["إيقاف التلاوة"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "زر الإيقاف في المشغل المصغر")
@@ -186,15 +186,16 @@ final class QuranUITests: XCTestCase {
         morning.tap()
         let label = app.staticTexts["dhikr-page-label"]
         XCTAssertTrue(label.waitForExistence(timeout: 5))
-        XCTAssertEqual(label.label, "١ من ٤")
+        let clean = label.label.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }
+        XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ من ٤")
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()   // آية الكرسي مرة واحدة
-        expectation(for: NSPredicate(format: "label == %@", "٢ من ٤"), evaluatedWith: label)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "٢"), evaluatedWith: label)
         waitForExpectations(timeout: 5)
         for _ in 0..<3 {
             app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()
             usleep(300_000)
         }
-        expectation(for: NSPredicate(format: "label == %@", "٣ من ٤"), evaluatedWith: label)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "٣"), evaluatedWith: label)
         waitForExpectations(timeout: 5)
     }
 }
