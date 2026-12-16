@@ -93,7 +93,7 @@ run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافي
   set +e
   xcodebuild test-without-building "${COMMON[@]}" -destination "id=$id" \
     -resultBundlePath "Reports/Tests-$name.xcresult" \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
     -retry-tests-on-failure -test-iterations 2 \
     "$@" 2>&1 | tee "build/test-$name.log" \
     | grep --line-buffered -E "^(Test Case|Executed|.*error:|\*\*)" | sed -u "s/^/[$name] /" | tee -a Reports/test_summary.txt

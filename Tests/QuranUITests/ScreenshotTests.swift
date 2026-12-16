@@ -6,7 +6,7 @@ final class ScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += args
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["المصحف"].waitForExistence(timeout: 180))
+        XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 180))
         sleep(2)
         return app
     }
@@ -37,19 +37,21 @@ final class ScreenshotTests: XCTestCase {
         var app = launch(["-lastPage", "50", "-theme", "light", "-readerMode", "mushaf"])
         shot("01-المصحف")
 
-        app.otherElements["mushaf-page-50"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
+        // السطر الرابع من الصفحة (بعد عنوان السورة والبسملة) — آية فعلية
+        app.staticTexts.matching(identifier: "mushaf-page-50").element(boundBy: 3)
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(3)
         shot("02-خيارات-الآية")
         app.swipeDown(velocity: .fast)
         sleep(2)
         shot("03-تظليل-الآية")
 
-        app.tabBars.buttons["الفهرس"].tap(); sleep(2)
+        tab(app, "الفهرس").tap(); sleep(2)
         shot("04-الفهرس")
         app.buttons["الأجزاء"].firstMatch.tap(); sleep(2)
         shot("05-الأجزاء")
 
-        app.tabBars.buttons["البحث"].tap(); sleep(1)
+        tab(app, "البحث").tap(); sleep(1)
         let field = app.searchFields.firstMatch
         if field.waitForExistence(timeout: 5) {
             field.tap()
@@ -58,10 +60,10 @@ final class ScreenshotTests: XCTestCase {
             shot("06-البحث")
         }
 
-        app.tabBars.buttons["الاستماع"].tap(); sleep(2)
+        tab(app, "الاستماع").tap(); sleep(2)
         shot("07-الاستماع")
 
-        app.tabBars.buttons["المزيد"].tap(); sleep(2)
+        tab(app, "المزيد").tap(); sleep(2)
         shot("08-المزيد")
         if openTile(app, "more-sun.and.horizon") {
             shot("09-الأذكار")

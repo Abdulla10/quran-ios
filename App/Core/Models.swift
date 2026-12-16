@@ -70,7 +70,7 @@ struct AyahSegment: Hashable {
 enum ArabicNumber {
     private static let formatter: NumberFormatter = {
         let f = NumberFormatter()
-        f.locale = Locale(identifier: "ar")
+        f.locale = Locale(identifier: "ar_SA@numbers=arab")
         f.numberStyle = .none
         return f
     }()
