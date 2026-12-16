@@ -241,8 +241,8 @@ struct SuraListenRow: View {
 
 struct NowPlayingBar: View {
     @EnvironmentObject var audio: AudioPlayer
+    @EnvironmentObject var app: AppState
     let store: QuranStore
-    @State private var showFull = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -254,7 +254,7 @@ struct NowPlayingBar: View {
             .frame(height: 2.5)
             .background(Color.qGold.opacity(0.2))
             HStack(spacing: 6) {
-                Button { showFull = true } label: {
+                Button { app.showPlayer = true } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "waveform")
                             .font(.headline).foregroundColor(.qGold)
@@ -288,9 +288,6 @@ struct NowPlayingBar: View {
         }
         .background(Color.qCard)
         .overlay(Rectangle().fill(Color.qFrame.opacity(0.4)).frame(height: 0.5), alignment: .bottom)
-        .sheet(isPresented: $showFull) {
-            FullPlayerView(store: store).presentationDragIndicator(.visible)
-        }
     }
 
     private var progress: CGFloat { audio.total > 0 ? CGFloat(audio.position) / CGFloat(audio.total) : 0 }

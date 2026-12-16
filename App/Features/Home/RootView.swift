@@ -75,6 +75,9 @@ struct MainTabs: View {
                 .tabItem { Label("المزيد", systemImage: "square.grid.2x2.fill") }
                 .tag(AppTab.more)
         }
+        .sheet(isPresented: $app.showPlayer) {
+            FullPlayerView(store: store).presentationDragIndicator(.visible)
+        }
     }
 }
 

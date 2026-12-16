@@ -183,4 +183,27 @@ final class ArabicRenderingTests: XCTestCase {
         }
         return false
     }
+
+    /// زخرفة اسم السورة: اسم كل سورة في كل صفحة يتسع داخل اللوحة الوسطى دون أن تلمسه نجوم الجانبين
+    func testSuraHeaderNameFitsInsideOrnamentPanel() {
+        var checked = 0
+        for (name, size, _) in Self.devices {
+            for p in 1...604 {
+                let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
+                for ll in L.lines where ll.line.kind == .header {
+                    let r = ll.rowRect.insetBy(dx: 0, dy: ll.rowRect.height * 0.09)
+                    let h = r.height
+                    let textWidth = CGFloat(CTLineGetTypographicBounds(ll.ctLine, nil, nil, nil))
+                    let panelW = min(r.width - 2 * h, max(textWidth + h * 1.1, r.width * 0.42))
+                    XCTAssertGreaterThanOrEqual(panelW, textWidth + h * 0.4, "\(name) ص\(p): اسم السورة أعرض من لوحته")
+                    let textMinX = ll.origin.x
+                    let textMaxX = ll.origin.x + textWidth
+                    XCTAssertGreaterThanOrEqual(textMinX, r.midX - panelW / 2 - 0.5, "\(name) ص\(p): الاسم خارج اللوحة")
+                    XCTAssertLessThanOrEqual(textMaxX, r.midX + panelW / 2 + 0.5, "\(name) ص\(p): الاسم خارج اللوحة")
+                    checked += 1
+                }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(checked, 114 * Self.devices.count, "كل رؤوس السور فُحصت")
+    }
 }

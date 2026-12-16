@@ -50,6 +50,7 @@ final class AppState: ObservableObject {
     @Published var tab: AppTab = .mushaf
     @Published var readerPage: Int
     @Published var highlightedAyahID: Int?
+    @Published var showPlayer = false
     @Published var outcome: IntegrityOutcome?
     @Published var userStore: UserStore?
     @Published var userStoreError: String?

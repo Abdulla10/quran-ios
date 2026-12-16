@@ -48,7 +48,8 @@ final class MushafCanvasView: UIView {
         }
 
         for ll in L.lines where ll.line.kind == .header {
-            drawSuraHeader(ctx, ll.rowRect.insetBy(dx: 0, dy: ll.rowRect.height * 0.09), gold)
+            let textWidth = CGFloat(CTLineGetTypographicBounds(ll.ctLine, nil, nil, nil))
+            drawSuraHeader(ctx, ll.rowRect.insetBy(dx: 0, dy: ll.rowRect.height * 0.09), gold, textWidth: textWidth)
         }
 
         ctx.textMatrix = .identity
@@ -107,18 +108,56 @@ final class MushafCanvasView: UIView {
         ctx.restoreGState()
     }
 
-    private func drawSuraHeader(_ ctx: CGContext, _ r: CGRect, _ gold: UIColor) {
-        let radius = r.height * 0.22
-        gold.withAlphaComponent(0.08).setFill()
-        UIBezierPath(roundedRect: r, cornerRadius: radius).fill()
-        gold.setStroke()
-        let o = UIBezierPath(roundedRect: r, cornerRadius: radius); o.lineWidth = 1.3; o.stroke()
-        gold.withAlphaComponent(0.55).setStroke()
-        let i = UIBezierPath(roundedRect: r.insetBy(dx: 3, dy: 3), cornerRadius: max(0, radius - 3)); i.lineWidth = 0.6; i.stroke()
+    /// زخرفة اسم السورة: إطار بنهايتين مدببتين، ولوحة وسطى صافية للاسم، وشريط نجوم على الجانبين.
+    /// اللوحة الوسطى تُحسب من عرض الاسم الفعلي فلا تتداخل الزخرفة مع النص.
+    private func drawSuraHeader(_ ctx: CGContext, _ r: CGRect, _ gold: UIColor, textWidth: CGFloat) {
+        let surface = Palette.pageSurface.resolvedColor(with: traitCollection)
+        let h = r.height
+        let tip = h * 0.38
+        func cartouche(_ rr: CGRect, _ t: CGFloat) -> UIBezierPath {
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: rr.minX, y: rr.midY))
+            p.addLine(to: CGPoint(x: rr.minX + t, y: rr.minY))
+            p.addLine(to: CGPoint(x: rr.maxX - t, y: rr.minY))
+            p.addLine(to: CGPoint(x: rr.maxX, y: rr.midY))
+            p.addLine(to: CGPoint(x: rr.maxX - t, y: rr.maxY))
+            p.addLine(to: CGPoint(x: rr.minX + t, y: rr.maxY))
+            p.close()
+            return p
+        }
+        ctx.saveGState()
+        // الإطار الخارجي
+        let outer = cartouche(r, tip)
+        gold.withAlphaComponent(0.13).setFill(); outer.fill()
+        gold.setStroke(); outer.lineWidth = 1.3; outer.stroke()
+        let inner = cartouche(r.insetBy(dx: 3.5, dy: 3), tip * 0.85)
+        gold.withAlphaComponent(0.55).setStroke(); inner.lineWidth = 0.6; inner.stroke()
+
+        // اللوحة الوسطى للاسم
+        let panelW = min(r.width - 2 * h, max(textWidth + h * 1.1, r.width * 0.42))
+        let panel = CGRect(x: r.midX - panelW / 2, y: r.minY + h * 0.14, width: panelW, height: h * 0.72)
+        let pp = cartouche(panel, panel.height * 0.32)
+        surface.setFill(); pp.fill()
+        gold.setStroke(); pp.lineWidth = 1; pp.stroke()
+
+        // شريط النجوم على الجانبين
+        let sr = h * 0.15
+        let step = sr * 3.1
+        gold.withAlphaComponent(0.85).setFill()
+        for (from, to) in [(r.minX + tip + sr * 1.6, panel.minX - sr * 1.6), (panel.maxX + sr * 1.6, r.maxX - tip - sr * 1.6)] where to > from {
+            let n = max(1, Int((to - from) / step) + 1)
+            let gap = n > 1 ? (to - from) / CGFloat(n - 1) : 0
+            for k in 0..<n {
+                let x = n > 1 ? from + CGFloat(k) * gap : (from + to) / 2
+                let st = star(center: CGPoint(x: x, y: r.midY), radius: k % 2 == 0 ? sr : sr * 0.6)
+                st.fill()
+            }
+        }
+        // نجمتا الطرفين
         gold.setFill()
-        let sr = r.height * 0.2
-        star(center: CGPoint(x: r.minX + r.height * 0.5, y: r.midY), radius: sr).fill()
-        star(center: CGPoint(x: r.maxX - r.height * 0.5, y: r.midY), radius: sr).fill()
+        star(center: CGPoint(x: r.minX + tip * 0.55, y: r.midY), radius: h * 0.12).fill()
+        star(center: CGPoint(x: r.maxX - tip * 0.55, y: r.midY), radius: h * 0.12).fill()
+        ctx.restoreGState()
     }
 
     private func drawFooter(_ ctx: CGContext, _ r: CGRect, _ f: PageFooter, _ gold: UIColor) {
