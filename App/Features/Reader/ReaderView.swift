@@ -13,6 +13,7 @@ struct ReaderView: View {
     @State private var selectedAyah: Ayah?
     @State private var fullScreen = false
     @State private var showGoTo = false
+    @State private var toast: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var mode: ReaderMode { ReaderMode(rawValue: modeRaw) ?? .mushaf }
@@ -44,6 +45,18 @@ struct ReaderView: View {
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
             .statusBarHidden(fullScreen)
             .toolbar { toolbarContent }
+            .overlay(alignment: .top) {
+                if let toast {
+                    Text(toast)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Color.qPrimary.opacity(0.95), in: Capsule())
+                        .padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .accessibilityIdentifier("bookmark-toast")
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 if fullScreen {
                     Button { withAnimation { fullScreen = false } } label: {
@@ -120,6 +133,28 @@ struct ReaderView: View {
         .ignoresSafeArea(edges: fullScreen ? .all : [])
     }
 
+    private var pageBookmark: Bookmark? {
+        user.bookmarks.first { $0.page == app.readerPage }
+    }
+
+    private func toggleBookmark() {
+        if let b = pageBookmark {
+            user.removeBookmark(b.id)
+            showToast("انشالت العلامة من هذي الصفحة")
+        } else if let first = store.ayat(page: app.readerPage).first, let s = store.sura(first.sura) {
+            user.addBookmark(ayah: first, title: "\(s.name) — صفحة \(ArabicNumber.string(app.readerPage))")
+            showToast("انحفظت الصفحة ✓ تلقاها في الفهرس ← المحفوظات")
+        }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation { toast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+            withAnimation { if toast == text { toast = nil } }
+        }
+    }
+
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .navigationBarLeading) {
@@ -133,12 +168,12 @@ struct ReaderView: View {
                 modeRaw = (mode == .mushaf ? ReaderMode.text : .mushaf).rawValue
             } label: { Image(systemName: mode == .mushaf ? "text.alignright" : "book") }
                 .accessibilityLabel(mode == .mushaf ? "القراءة النصية" : "عرض المصحف")
-            Button {
-                if let first = store.ayat(page: app.readerPage).first, let s = store.sura(first.sura) {
-                    user.addBookmark(ayah: first, title: "\(s.name) — صفحة \(ArabicNumber.string(app.readerPage))")
-                }
-            } label: { Image(systemName: "bookmark") }
-                .accessibilityLabel("إضافة علامة مرجعية للصفحة")
+            Button { toggleBookmark() } label: {
+                Image(systemName: pageBookmark == nil ? "bookmark" : "bookmark.fill")
+                    .foregroundColor(pageBookmark == nil ? nil : .qGold)
+            }
+            .accessibilityLabel(pageBookmark == nil ? "إضافة علامة مرجعية للصفحة" : "إزالة العلامة المرجعية للصفحة")
+            .accessibilityIdentifier("bookmark-page")
         }
     }
 

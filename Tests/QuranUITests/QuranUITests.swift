@@ -73,6 +73,28 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(tab(app, "المصحف").exists)
     }
 
+    /// زر العلامة المرجعية: الضغط يحفظ الصفحة ويظهر رسالة، والضغط مرة ثانية يشيلها
+    func testBookmarkButtonTogglesAndShowsMessage() {
+        app.terminate()
+        app.launchArguments += ["-lastPage", "77", "-readerMode", "mushaf"]
+        app.launch()
+        XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
+        let button = app.buttons["bookmark-page"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["bookmark-toast"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertEqual(button.label, "إزالة العلامة المرجعية للصفحة")
+        tab(app, "الفهرس").tap()
+        app.buttons["المحفوظات"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "صفحة ٧٧")).firstMatch.waitForExistence(timeout: 5))
+        tab(app, "المصحف").tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+        let removed = NSPredicate(format: "label == %@", "إضافة علامة مرجعية للصفحة")
+        expectation(for: removed, evaluatedWith: button)
+        waitForExpectations(timeout: 5)
+    }
+
     func testSearchReturnsResults() {
         tab(app, "البحث").tap()
         let field = app.searchFields.firstMatch
