@@ -14,6 +14,7 @@ struct ReaderView: View {
     @State private var fullScreen = false
     @State private var showGoTo = false
     @State private var logTask: Task<Void, Never>?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var mode: ReaderMode { ReaderMode(rawValue: modeRaw) ?? .mushaf }
 
@@ -31,11 +32,13 @@ struct ReaderView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            VStack(spacing: 0) {
                 switch mode {
                 case .mushaf: mushaf
                 case .text: TextReaderView(store: store, user: user, sura: currentSuraForPage?.id ?? 1, onSelect: { selectedAyah = $0 })
                 }
+                // تنبيه المراجعة البشرية يبقى ظاهراً حتى يُعتمد النص فعلياً
+                if let m = app.manifest, !m.isApproved, !fullScreen { PreviewBanner() }
             }
             .background(Color.qBackground.ignoresSafeArea())
             .navigationTitle(currentSuraForPage?.name ?? "المصحف")
@@ -56,7 +59,8 @@ struct ReaderView: View {
             }
             .sheet(item: $selectedAyah) { a in
                 AyahActionsSheet(ayah: a, store: store, user: user)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(sizeClass == .regular ? [.large] : [.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showGoTo) {
                 GoToView(store: store) { page, ayahID in
@@ -78,16 +82,45 @@ struct ReaderView: View {
         }
     }
 
+    private func pageView(_ p: Int, inSpread: Bool) -> some View {
+        MushafPageView(page: p, store: store, highlighted: highlighted, inSpread: inSpread,
+                       onTap: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) },
+                       onLongPress: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) })
+    }
+
+    /// صفحتان متقابلتان في الآيباد الأفقي: الفردية يميناً والزوجية يساراً كما في المصحف المطبوع
+    private var spreadSelection: Binding<Int> {
+        Binding(get: { (app.readerPage - 1) / 2 }, set: { app.readerPage = $0 * 2 + 1 })
+    }
+
+    static func usesSpread(_ size: CGSize) -> Bool {
+        size.width > size.height && size.width >= 900 && size.height >= 500
+    }
+
     private var mushaf: some View {
-        TabView(selection: $app.readerPage) {
-            ForEach(1...QuranStore.pageCount, id: \.self) { p in
-                MushafPageView(page: p, store: store, highlighted: highlighted,
-                               onTap: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) },
-                               onLongPress: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) })
-                    .tag(p)
+        GeometryReader { geo in
+            Group {
+                if Self.usesSpread(geo.size) {
+                    TabView(selection: spreadSelection) {
+                        ForEach(0..<(QuranStore.pageCount / 2), id: \.self) { s in
+                            HStack(spacing: 0) {
+                                pageView(s * 2 + 1, inSpread: true)
+                                pageView(s * 2 + 2, inSpread: true)
+                            }
+                            .tag(s)
+                        }
+                    }
+                } else {
+                    TabView(selection: $app.readerPage) {
+                        ForEach(1...QuranStore.pageCount, id: \.self) { p in
+                            pageView(p, inSpread: false).tag(p)
+                        }
+                    }
+                }
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .background(Color.qBackground)
         .ignoresSafeArea(edges: fullScreen ? .all : [])
     }
 

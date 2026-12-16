@@ -28,7 +28,7 @@ log ""
 step() { log "## $1"; }
 
 step "1) استيراد النص القرآني الرسمي والتحقق منه"
-python3 -m pip install --quiet lxml fonttools || python3 -m pip install --quiet --break-system-packages lxml fonttools
+python3 -m pip install --quiet lxml fonttools pillow || python3 -m pip install --quiet --break-system-packages lxml fonttools pillow
 gate_flag=""
 [ "$RELEASE_GATE" = "1" ] && gate_flag="--require-approved"
 if python3 tools/quran_import.py --source OfficialSource --out App/Resources/QuranData \
@@ -114,7 +114,11 @@ status=0
 case "$UI_DEVICE" in small) DEV=$SIM_SMALL;; ipad) DEV=$SIM_IPAD;; *) DEV=$SIM_MAIN;; esac
 if [ "$MODE" = "shots" ]; then
   # تشغيل التطبيق على المحاكي والتقاط صور حقيقية للشاشات
+  xcrun simctl boot "$DEV" 2>/dev/null || true
+  xcrun simctl bootstatus "$DEV" -b >/dev/null 2>&1 || true
   xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 2>/dev/null || true
+  # موقع حقيقي لاختبار المواقيت والقبلة: مدينة العين
+  xcrun simctl location "$DEV" set 24.2075,55.7447 2>/dev/null || true
   run_tests "$DEV" "shots-$UI_DEVICE" -only-testing:QuranUITests/ScreenshotTests || true
   mkdir -p Screenshots/raw
   # آخر محاولة ناجحة (الأصلية أو الإعادة)
@@ -131,6 +135,29 @@ for m in glob.glob(f"{raw}/manifest.json"):
             base = name.split("_0_")[0] if "_0_" in name else os.path.splitext(name)[0]
             shutil.copy(os.path.join(raw, a["exportedFileName"]), os.path.join(out, base + ".png"))
 print(sorted(os.listdir(out)))
+PY
+  # اختبار الانحدار البصري: مقارنة كل شاشة بالصورة السابقة المنشورة
+  git fetch -q --depth 1 origin "screenshots-$UI_DEVICE" 2>/dev/null && mkdir -p /tmp/prev && \
+    git --work-tree=/tmp/prev checkout -q FETCH_HEAD -- . 2>/dev/null || true
+  python3 - "$UI_DEVICE" <<'PY'
+import os, sys
+from PIL import Image, ImageChops
+dev = sys.argv[1]; out = f"Screenshots/{dev}"; rows = []
+for f in sorted(os.listdir(out)):
+    if not f.endswith(".png") or not f[0].isdigit():
+        continue
+    prev = os.path.join("/tmp/prev", f)
+    if not os.path.exists(prev):
+        rows.append(f"| {f} | جديدة | — |"); continue
+    a = Image.open(os.path.join(out, f)).convert("L"); b = Image.open(prev).convert("L")
+    if a.size != b.size:
+        rows.append(f"| {f} | مقاس مختلف | — |"); continue
+    d = ImageChops.difference(a, b); hist = d.histogram()
+    changed = sum(hist[16:]) / (a.size[0] * a.size[1]) * 100
+    rows.append(f"| {f} | {changed:.1f}% | {'تغيّر' if changed > 0.5 else 'مطابق'} |")
+with open(os.path.join(out, "VISUAL_DIFF.md"), "w", encoding="utf-8") as fh:
+    fh.write("# الانحدار البصري مقارنة بالصور السابقة\n\n| الشاشة | نسبة البكسلات المتغيرة | الحالة |\n|---|---|---|\n" + "\n".join(rows) + "\n")
+print("\n".join(rows))
 PY
   exit 0
 fi

@@ -31,7 +31,7 @@ struct PrayerTimesView: View {
                             Spacer()
                             Text(time.map { Self.timeFormatter.string(from: $0) } ?? "غير متاح لهذا الموقع")
                                 .monospacedDigit()
-                                .foregroundColor(isNext(time, in: day) ? Color.qGold : Color.qText)
+                                .foregroundColor(isNext(time, in: day) ? Color.qGoldText : Color.qText)
                                 .fontWeight(isNext(time, in: day) ? .bold : .regular)
                         }
                     }

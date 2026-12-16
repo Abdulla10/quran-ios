@@ -55,7 +55,7 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 VStack(alignment: .leading) {
-                    Text("حجم الخط في القراءة النصية: \(Int(fontSize))")
+                    Text("حجم الخط في القراءة النصية: \(ArabicNumber.string(Int(fontSize)))")
                     Slider(value: $fontSize, in: 18...56, step: 1)
                 }
                 Toggle("منع إطفاء الشاشة أثناء القراءة", isOn: $keepAwake)

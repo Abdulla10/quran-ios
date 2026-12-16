@@ -7,12 +7,19 @@ enum Palette {
     static let ivory = UIColor(hex: 0xF8F5E9)
     static let night = UIColor(hex: 0x0B1210)
 
-    static let background = UIColor { $0.userInterfaceStyle == .dark ? Palette.night : Palette.ivory }
-    static let card = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x14201C) : UIColor.white }
-    static let text = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xF3EFE0) : UIColor(hex: 0x10201A) }
-    static let secondaryText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xA9B5AE) : UIColor(hex: 0x52645B) }
-    static let primary = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x2E9C78) : Palette.emerald }
-    static let highlight = UIColor { $0.userInterfaceStyle == .dark ? Palette.gold.withAlphaComponent(0.28) : Palette.gold.withAlphaComponent(0.30) }
+    // الوضع الليلي: خلفية خضراء داكنة جداً (لا سواد خالص) ونص عاجي دافئ بتباين مريح (~13:1)
+    static let background = UIColor { $0.userInterfaceStyle == .dark ? Palette.night : UIColor(hex: 0xF2EDDC) }
+    static let pageSurface = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x101B17) : Palette.ivory }
+    static let card = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x16231F) : UIColor(hex: 0xFFFDF7) }
+    static let text = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEDE7D4) : UIColor(hex: 0x10201A) }
+    static let quranText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEAE3CC) : UIColor(hex: 0x0E1A15) }
+    static let secondaryText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xA7B4AD) : UIColor(hex: 0x4E6057) }
+    static let primary = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x3DB48D) : Palette.emerald }
+    /// لون الإطارات والزخارف: ذهبي أهدأ ليلاً حتى لا يزاحم النص
+    static let frame = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xB89A4A) : UIColor(hex: 0xC39B2E) }
+    /// ذهبي داكن للنصوص الصغيرة على الخلفية الفاتحة (تباين كافٍ)
+    static let goldText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xD9BC66) : UIColor(hex: 0x8A6A12) }
+    static let highlight = UIColor { $0.userInterfaceStyle == .dark ? Palette.gold.withAlphaComponent(0.20) : Palette.gold.withAlphaComponent(0.20) }
 }
 
 extension UIColor {
@@ -32,6 +39,9 @@ extension Color {
     static let qText = Color(Palette.text)
     static let qSecondary = Color(Palette.secondaryText)
     static let qPrimary = Color(Palette.primary)
+    static let qPageSurface = Color(Palette.pageSurface)
+    static let qFrame = Color(Palette.frame)
+    static let qGoldText = Color(Palette.goldText)
 }
 
 enum QuranFont {

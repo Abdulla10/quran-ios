@@ -76,7 +76,7 @@ struct ProgressDashboardView: View {
                     }
                     let finished = user.khatmas.filter { $0.finished != nil }
                     if !finished.isEmpty {
-                        Text("الختمات المكتملة: \(ArabicNumber.string(finished.count))").foregroundColor(.qGold)
+                        Text("الختمات المكتملة: \(ArabicNumber.string(finished.count))").foregroundColor(.qGoldText)
                     }
                 }
                 .qCard()

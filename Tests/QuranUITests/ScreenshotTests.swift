@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// يلتقط صوراً حقيقية من داخل التطبيق وهو يعمل على المحاكي
@@ -32,14 +33,22 @@ final class ScreenshotTests: XCTestCase {
         return true
     }
 
+    /// السماح بالموقع عند ظهور نافذة النظام (الموقع محدد مسبقاً على المحاكي: العين)
+    private func allowLocation() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Allow Once", "السماح أثناء استخدام التطبيق"] {
+            let b = springboard.buttons[label]
+            if b.waitForExistence(timeout: 4) { b.tap(); return }
+        }
+    }
+
     func testCaptureScreenshots() {
         continueAfterFailure = true
         var app = launch(["-lastPage", "50", "-theme", "light", "-readerMode", "mushaf"])
         shot("01-المصحف")
 
         // السطر الرابع من الصفحة (بعد عنوان السورة والبسملة) — آية فعلية
-        app.staticTexts.matching(identifier: "mushaf-page-50").element(boundBy: 3)
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        app.staticTexts["mushaf-line-50-4"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(3)
         shot("02-خيارات-الآية")
         app.swipeDown(velocity: .fast)
@@ -86,6 +95,18 @@ final class ScreenshotTests: XCTestCase {
             back(app)
         }
         if openTile(app, "more-moon.stars") { shot("12-التقويم-الهجري"); back(app) }
+        if openTile(app, "more-clock") {
+            allowLocation()
+            sleep(4)
+            shot("12ب-مواقيت-الصلاة")
+            back(app)
+        }
+        if openTile(app, "more-location.north.line") {
+            allowLocation()
+            sleep(4)
+            shot("12ج-القبلة")
+            back(app)
+        }
         if openTile(app, "more-chart.bar.xaxis") { shot("13-الورد-والإحصائيات"); back(app) }
         if openTile(app, "more-gearshape") {
             shot("14-الإعدادات")
@@ -97,9 +118,24 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
         app = launch(["-lastPage", "1", "-theme", "dark", "-readerMode", "mushaf"])
         shot("16-الفاتحة-الوضع-الليلي")
+        app.swipeRight(); sleep(2)
+        shot("16ب-البقرة-الوضع-الليلي")
+        tab(app, "الفهرس").tap(); sleep(2)
+        shot("16ج-الفهرس-ليلاً")
+        tab(app, "المزيد").tap(); sleep(2)
+        shot("16د-المزيد-ليلاً")
 
         app.terminate()
         app = launch(["-lastPage", "3", "-theme", "light", "-readerMode", "text"])
         shot("17-القراءة-النصية")
+
+        // الوضع الأفقي: صفحتان متقابلتان على الآيباد، وصفحة بعرض الشاشة على الآيفون
+        app.terminate()
+        app = launch(["-lastPage", "50", "-theme", "light", "-readerMode", "mushaf"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(4)
+        shot("18-الوضع-الأفقي")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
     }
 }

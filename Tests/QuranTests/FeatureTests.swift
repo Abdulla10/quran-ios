@@ -206,7 +206,7 @@ final class PerformanceAndMemoryTests: XCTestCase {
         measure(metrics: [XCTClockMetric(), XCTMemoryMetric(), XCTCPUMetric()]) {
             for p in 1...604 {
                 let lines = store.lines(page: p)
-                _ = MushafPageView.fontSize(for: lines, width: 360, rowHeight: 40)
+                _ = MushafPageLayout.make(page: p, lines: lines, size: CGSize(width: 393, height: 660))
                 _ = store.ayat(page: p)
             }
         }

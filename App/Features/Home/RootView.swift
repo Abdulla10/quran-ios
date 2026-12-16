@@ -55,7 +55,6 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $app.tab) {
             ReaderView(store: store, user: user)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !manifest.isApproved { PreviewBanner() } }
                 .tabItem { Label("المصحف", systemImage: "book.closed.fill") }
                 .tag(AppTab.mushaf)
             IndexView(store: store, user: user)

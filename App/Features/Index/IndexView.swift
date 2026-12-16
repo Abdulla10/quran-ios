@@ -97,7 +97,7 @@ struct IndexView: View {
                         let a = quarters[h * 4 + k]
                         Button { app.open(ayah: a) } label: {
                             HStack {
-                                Text(k == 0 ? "بداية الحزب" : names[k]).foregroundColor(.qGold).frame(width: 120, alignment: .leading)
+                                Text(k == 0 ? "بداية الحزب" : names[k]).foregroundColor(.qGoldText).frame(width: 120, alignment: .leading)
                                 Text("\(store.sura(a.sura)?.name ?? "") \(ArabicNumber.string(a.aya))").foregroundColor(.qText)
                                 Spacer()
                                 Text("ص \(ArabicNumber.string(a.page))").font(.caption).foregroundColor(.qSecondary)
@@ -126,7 +126,7 @@ struct IndexView: View {
                     ForEach(grouped[j] ?? []) { a in
                         Button { app.open(ayah: a) } label: {
                             HStack {
-                                Text("۞").foregroundColor(.qGold)
+                                Text("۞").foregroundColor(.qGoldText)
                                 Text("\(store.sura(a.sura)?.name ?? "") \(ArabicNumber.string(a.aya))").foregroundColor(.qText)
                                 Spacer()
                                 Text("ص \(ArabicNumber.string(a.page))").font(.caption).foregroundColor(.qSecondary)

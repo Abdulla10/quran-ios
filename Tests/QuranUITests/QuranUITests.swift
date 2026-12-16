@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// زر التبويب: في الآيفون داخل شريط التبويب السفلي، وفي الآيباد (iOS 18) شريط علوي يظهر كأزرار
@@ -29,6 +30,40 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(sura.waitForExistence(timeout: 5))
         sura.tap()
         XCTAssertTrue(app.otherElements["mushaf-page-2"].waitForExistence(timeout: 5))
+    }
+
+    /// التقليب من اليمين إلى اليسار: السحب نحو اليمين ينقل إلى الصفحة التالية كما في المصحف الورقي
+    func testPageTurnDirectionIsRightToLeft() {
+        app.terminate()
+        app.launchArguments += ["-lastPage", "50", "-readerMode", "mushaf"]
+        app.launch()
+        XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
+        if XCUIDevice.shared.orientation.isLandscape { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+        app.swipeRight()
+        XCTAssertTrue(app.otherElements["mushaf-page-51"].waitForExistence(timeout: 10), "السحب لليمين يجب أن يفتح الصفحة التالية")
+        app.swipeLeft()
+        XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+    }
+
+    /// الوضع الأفقي: على الآيباد تظهر صفحتان متقابلتان (الفردية يميناً)، وعلى الآيفون صفحة واحدة بلا قص
+    func testLandscapeLayout() {
+        app.terminate()
+        app.launchArguments += ["-lastPage", "50", "-readerMode", "mushaf"]
+        app.launch()
+        XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(3)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let right = app.otherElements["mushaf-page-49"], left = app.otherElements["mushaf-page-50"]
+            XCTAssertTrue(right.waitForExistence(timeout: 10) && left.exists, "صفحتان متقابلتان")
+            XCTAssertGreaterThan(right.frame.midX, left.frame.midX, "الصفحة الفردية على اليمين")
+            XCTAssertLessThanOrEqual(right.frame.maxX, app.frame.maxX + 1)
+            XCTAssertGreaterThanOrEqual(left.frame.minX, app.frame.minX - 1)
+        } else {
+            XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+        }
     }
 
     func testSwipeThroughPagesWithoutCrash() {
