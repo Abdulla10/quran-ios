@@ -81,7 +81,7 @@ final class ScreenshotTests: XCTestCase {
         if downloadsLink.waitForExistence(timeout: 5) {
             downloadsLink.tap(); sleep(2); shot("07ج-التنزيلات"); back(app)
         }
-        let playFatiha = app.buttons["play-sura-1"]
+        let playFatiha = app.buttons["play-sura-2"]
         if playFatiha.waitForExistence(timeout: 5) {
             playFatiha.tap(); sleep(6)
             shot("07د-المشغل-المصغر")

@@ -131,13 +131,15 @@ struct ReciterPicker: View {
                         let selected = r == audio.reciter
                         Button { audio.changeReciter(r) } label: {
                             VStack(spacing: 8) {
-                                Text(String(r.name.prefix(1)))
-                                    .font(.title2.weight(.bold))
-                                    .foregroundColor(selected ? .qNight : .white)
-                                    .frame(width: 56, height: 56)
-                                    .background(Circle().fill(selected ? Color.qGold : Color.qEmerald))
-                                    .overlay(Circle().stroke(Color.qGold, lineWidth: selected ? 3 : 0).padding(-4))
-                                    .accessibilityHidden(true)
+                                ZStack {
+                                    Circle().fill(selected ? Color.qGold : Color.qEmerald)
+                                    EightPointStar()
+                                        .stroke(selected ? Color.qEmerald : Color.qGold, lineWidth: 1.6)
+                                        .padding(14)
+                                }
+                                .frame(width: 56, height: 56)
+                                .overlay(Circle().stroke(Color.qGold, lineWidth: selected ? 3 : 0).padding(-4))
+                                .accessibilityHidden(true)
                                 Text(r.name)
                                     .font(.caption.weight(selected ? .bold : .regular))
                                     .foregroundColor(.qText)

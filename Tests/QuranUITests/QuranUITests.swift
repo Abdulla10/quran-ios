@@ -131,7 +131,7 @@ final class QuranUITests: XCTestCase {
     /// الاستماع: تشغيل سورة يُظهر المشغل المصغر، ويفتح واجهة التشغيل الكاملة بخياراتها
     func testListeningMiniAndFullPlayer() {
         tab(app, "الاستماع").tap()
-        let play = app.buttons["play-sura-1"]
+        let play = app.buttons["play-sura-2"]
         let splash = app.otherElements["splash"]
         _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: splash)], timeout: 60)
         XCTAssertTrue(play.waitForExistence(timeout: 10))
@@ -145,6 +145,12 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rate-menu"].exists || app.otherElements["rate-menu"].exists)
         XCTAssertTrue(app.buttons["sleep-menu"].exists || app.otherElements["sleep-menu"].exists)
         app.buttons["إغلاق"].firstMatch.tap()
+        let position = app.staticTexts["player-position"]
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: position)
+        if XCTWaiter.wait(for: [closed], timeout: 5) != .completed {
+            app.swipeDown(velocity: .fast)
+            _ = XCTWaiter.wait(for: [closed], timeout: 5)
+        }
         let stop = app.buttons["إيقاف التلاوة"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "زر الإيقاف في المشغل المصغر")
         stop.tap()
