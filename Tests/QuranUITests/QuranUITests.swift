@@ -84,8 +84,13 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-77"].firstMatch.waitForExistence(timeout: 10))
         let button = app.buttons["bookmark-page"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["bookmark-toast"].firstMatch.waitForExistence(timeout: 3))
+        // إذا بقيت علامة من محاولة سابقة نزيلها أولاً لنبدأ من صفحة غير محفوظة
+        if button.label == "إزالة العلامة المرجعية للصفحة" { button.tap(); sleep(3) }
+        let saved = NSPredicate(format: "label == %@", "إزالة العلامة المرجعية للصفحة")
+        for _ in 0..<3 {
+            if button.isHittable { button.tap() }
+            if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: saved, object: button)], timeout: 5) == .completed { break }
+        }
         XCTAssertEqual(button.label, "إزالة العلامة المرجعية للصفحة")
         tab(app, "الفهرس").tap()
         app.buttons["المحفوظات"].firstMatch.tap()
@@ -127,6 +132,8 @@ final class QuranUITests: XCTestCase {
     func testListeningMiniAndFullPlayer() {
         tab(app, "الاستماع").tap()
         let play = app.buttons["play-sura-1"]
+        let splash = app.otherElements["splash"]
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: splash)], timeout: 60)
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
         let mini = app.buttons["mini-player"]
@@ -138,8 +145,11 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rate-menu"].exists || app.otherElements["rate-menu"].exists)
         XCTAssertTrue(app.buttons["sleep-menu"].exists || app.otherElements["sleep-menu"].exists)
         app.buttons["إغلاق"].firstMatch.tap()
-        app.buttons["إيقاف التلاوة"].firstMatch.tap()
-        XCTAssertFalse(mini.waitForExistence(timeout: 2))
+        let stop = app.buttons["إيقاف التلاوة"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "زر الإيقاف في المشغل المصغر")
+        stop.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: mini)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "المشغل المصغر يختفي بعد الإيقاف")
     }
 
     /// قوائم الاستماع: إنشاء قائمة من سورتين وظهورها

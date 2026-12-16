@@ -73,6 +73,27 @@ final class ScreenshotTests: XCTestCase {
 
         tab(app, "الاستماع").tap(); sleep(2)
         shot("07-الاستماع")
+        let playlistsLink = app.buttons["playlists-link"]
+        if playlistsLink.waitForExistence(timeout: 5) {
+            playlistsLink.tap(); sleep(2); shot("07ب-قوائم-الاستماع"); back(app)
+        }
+        let downloadsLink = app.buttons["downloads-link"]
+        if downloadsLink.waitForExistence(timeout: 5) {
+            downloadsLink.tap(); sleep(2); shot("07ج-التنزيلات"); back(app)
+        }
+        let playFatiha = app.buttons["play-sura-1"]
+        if playFatiha.waitForExistence(timeout: 5) {
+            playFatiha.tap(); sleep(6)
+            shot("07د-المشغل-المصغر")
+            let mini = app.buttons["mini-player"]
+            if mini.waitForExistence(timeout: 5) {
+                mini.tap(); sleep(4)
+                shot("07هـ-واجهة-التشغيل")
+                app.buttons["إغلاق"].firstMatch.tap(); sleep(1)
+            }
+            let stop = app.buttons["إيقاف التلاوة"].firstMatch
+            if stop.exists { stop.tap(); sleep(1) }
+        }
 
         tab(app, "المزيد").tap(); sleep(2)
         shot("08-المزيد")

@@ -133,10 +133,11 @@ struct ReciterPicker: View {
                             VStack(spacing: 8) {
                                 Text(String(r.name.prefix(1)))
                                     .font(.title2.weight(.bold))
-                                    .foregroundColor(selected ? .qEmerald : .white)
+                                    .foregroundColor(selected ? .qNight : .white)
                                     .frame(width: 56, height: 56)
                                     .background(Circle().fill(selected ? Color.qGold : Color.qEmerald))
                                     .overlay(Circle().stroke(Color.qGold, lineWidth: selected ? 3 : 0).padding(-4))
+                                    .accessibilityHidden(true)
                                 Text(r.name)
                                     .font(.caption.weight(selected ? .bold : .regular))
                                     .foregroundColor(.qText)
