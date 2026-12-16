@@ -55,7 +55,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $app.tab) {
             ReaderView(store: store, user: user)
-                .safeAreaInset(edge: .top) { if !manifest.isApproved { PreviewBanner() } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !manifest.isApproved { PreviewBanner() } }
                 .tabItem { Label("المصحف", systemImage: "book.closed.fill") }
                 .tag(AppTab.mushaf)
             IndexView(store: store, user: user)
@@ -80,8 +80,8 @@ struct PreviewBanner: View {
             .font(.caption2)
             .foregroundColor(.black)
             .frame(maxWidth: .infinity)
-            .padding(4)
-            .background(Color.qGold)
+            .padding(.vertical, 3)
+            .background(Color.qGold.opacity(0.9))
     }
 }
 
