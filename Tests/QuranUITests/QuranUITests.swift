@@ -82,15 +82,6 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'نتيجة'")).firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testTasbihCounts() {
-        tab(app, "المزيد").tap()
-        app.buttons["more-circle.hexagongrid"].tap()
-        let button = app.buttons["tasbih-button"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.tap()
-        button.tap()
-        XCTAssertTrue(button.label.contains("2") || button.label.contains("٢"))
-    }
 
     func testIntegrityReportShowsChecks() {
         tab(app, "المزيد").tap()

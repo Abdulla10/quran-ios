@@ -1,76 +1,7 @@
 import XCTest
 @testable import Quran
 
-final class PrayerAndQiblaTests: XCTestCase {
-    private func hm(_ d: Date?, _ tz: TimeZone) -> String {
-        guard let d else { return "nil" }
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = tz
-        let x = c.dateComponents([.hour, .minute], from: d)
-        return String(format: "%02d:%02d", x.hour!, x.minute!)
-    }
-
-    private func date(_ y: Int, _ m: Int, _ d: Int, _ tz: TimeZone) -> Date {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = tz
-        return c.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
-    }
-
-    private func minutes(_ s: String) -> Int { let p = s.split(separator: ":"); return Int(p[0])! * 60 + Int(p[1])! }
-
-    private func assertClose(_ got: String, _ expected: String, tol: Int = 3, _ label: String) {
-        XCTAssertLessThanOrEqual(abs(minutes(got) - minutes(expected)), tol, "\(label): \(got) والمتوقع \(expected)")
-    }
-
-    /// مكة المكرمة، 21 يونيو 2026، أم القرى (مقارنة بتقويم أم القرى المنشور بفارق لا يتجاوز 3 دقائق)
-    func testMakkahUmmAlQura() {
-        let tz = TimeZone(identifier: "Asia/Riyadh")!
-        let d = PrayerCalculator.calculate(date: date(2026, 6, 21, tz), latitude: 21.4225, longitude: 39.8262,
-                                           timeZone: tz, method: .ummAlQura, asr: .standard)
-        assertClose(hm(d.fajr, tz), "04:11", "الفجر")
-        assertClose(hm(d.sunrise, tz), "05:39", "الشروق")
-        assertClose(hm(d.dhuhr, tz), "12:23", "الظهر")
-        assertClose(hm(d.asr, tz), "15:42", "العصر")
-        assertClose(hm(d.maghrib, tz), "19:06", "المغرب")
-        assertClose(hm(d.isha, tz), "20:36", "العشاء")
-    }
-
-    /// دبي، 15 ديسمبر 2026
-    func testDubai() {
-        let tz = TimeZone(identifier: "Asia/Dubai")!
-        let d = PrayerCalculator.calculate(date: date(2026, 12, 15, tz), latitude: 25.2048, longitude: 55.2708,
-                                           timeZone: tz, method: .dubai, asr: .standard)
-        assertClose(hm(d.fajr, tz), "05:33", "الفجر")
-        assertClose(hm(d.dhuhr, tz), "12:16", "الظهر")
-        assertClose(hm(d.maghrib, tz), "17:32", "المغرب")
-        let times = d.ordered.compactMap(\.1)
-        XCTAssertEqual(times.count, 6)
-        XCTAssertEqual(times, times.sorted(), "ترتيب المواقيت")
-    }
-
-    func testHanafiAsrIsLater() {
-        let tz = TimeZone(identifier: "Asia/Karachi")!
-        let day = date(2026, 3, 1, tz)
-        let s = PrayerCalculator.calculate(date: day, latitude: 24.86, longitude: 67.0, timeZone: tz, method: .karachi, asr: .standard)
-        let h = PrayerCalculator.calculate(date: day, latitude: 24.86, longitude: 67.0, timeZone: tz, method: .karachi, asr: .hanafi)
-        XCTAssertGreaterThan(h.asr!, s.asr!)
-    }
-
-    func testHighLatitudeReturnsNilInsteadOfGarbage() {
-        let tz = TimeZone(identifier: "Europe/Oslo")!
-        let d = PrayerCalculator.calculate(date: date(2026, 6, 21, tz), latitude: 69.65, longitude: 18.96,
-                                           timeZone: tz, method: .mwl, asr: .standard)
-        XCTAssertNil(d.fajr)
-        XCTAssertNotNil(d.dhuhr)
-    }
-
-    func testQiblaBearings() {
-        XCTAssertEqual(Qibla.bearing(latitude: 51.5074, longitude: -0.1278), 119.0, accuracy: 1.0)  // لندن
-        XCTAssertEqual(Qibla.bearing(latitude: 40.7128, longitude: -74.0060), 58.5, accuracy: 1.0) // نيويورك
-        XCTAssertEqual(Qibla.bearing(latitude: 25.2048, longitude: 55.2708), 258.2, accuracy: 1.0) // دبي
-        XCTAssertEqual(Qibla.distanceKm(latitude: 21.4225, longitude: 39.8262), 0, accuracy: 1)
-    }
-
+final class HijriTests: XCTestCase {
     func testHijriCalendarAvailable() {
         let c = Calendar(identifier: .islamicUmmAlQura)
         var g = Calendar(identifier: .gregorian)
@@ -142,11 +73,6 @@ final class UserStoreTests: XCTestCase {
         XCTAssertLessThan(item.ease, 2.5)
     }
 
-    func testTasbihPersists() throws {
-        let s = try makeStore()
-        s.setTasbih("سبحان الله", count: 33)
-        XCTAssertEqual(s.tasbihCount("سبحان الله"), 33)
-    }
 }
 
 final class AudioTests: XCTestCase {

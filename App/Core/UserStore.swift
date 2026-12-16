@@ -63,7 +63,6 @@ final class UserStore: ObservableObject {
             CREATE TABLE IF NOT EXISTS hifz(id INTEGER PRIMARY KEY AUTOINCREMENT, sura INTEGER NOT NULL,
                 from_aya INTEGER NOT NULL, to_aya INTEGER NOT NULL, added REAL NOT NULL, interval REAL NOT NULL,
                 ease REAL NOT NULL, reps INTEGER NOT NULL, due REAL NOT NULL);
-            CREATE TABLE IF NOT EXISTS tasbih(phrase TEXT PRIMARY KEY, count INTEGER NOT NULL);
         """)
         reload()
     }
@@ -199,14 +198,6 @@ final class UserStore: ObservableObject {
         reload()
     }
 
-    // MARK: السبحة
-    func tasbihCount(_ phrase: String) -> Int {
-        (try? db.scalarInt("SELECT count FROM tasbih WHERE phrase=?", [.text(phrase)])) ?? 0
-    }
-
-    func setTasbih(_ phrase: String, count: Int) {
-        try? db.execute("INSERT OR REPLACE INTO tasbih VALUES(?,?)", [.text(phrase), .int(count)])
-    }
 }
 
 enum ReviewGrade: Int, CaseIterable, Identifiable {

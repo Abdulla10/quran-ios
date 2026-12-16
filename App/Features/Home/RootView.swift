@@ -74,18 +74,6 @@ struct MainTabs: View {
     }
 }
 
-struct PreviewBanner: View {
-    var body: some View {
-        Label("نسخة معاينة: لم يُعتمد النص بعد المراجعة البشرية", systemImage: "exclamationmark.triangle.fill")
-            .font(.caption2)
-            .foregroundColor(Color(UIColor(hex: 0x1C1600)))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 3)
-            .background(Color.qGold, ignoresSafeAreaEdges: [])
-            .accessibilityElement(children: .combine)
-    }
-}
-
 struct ErrorScreen: View {
     let title: String
     let message: String
@@ -108,11 +96,7 @@ struct MoreView: View {
     var body: some View {
         let tiles: [Tile] = [
             Tile(id: "الأذكار والأدعية", icon: "sun.and.horizon", dest: AnyView(AdhkarListView(store: store))),
-            Tile(id: "السبحة", icon: "circle.hexagongrid", dest: AnyView(TasbihView(user: user))),
-            Tile(id: "مواقيت الصلاة", icon: "clock", dest: AnyView(PrayerTimesView())),
-            Tile(id: "القبلة", icon: "location.north.line", dest: AnyView(QiblaView())),
             Tile(id: "التقويم الهجري", icon: "moon.stars", dest: AnyView(HijriCalendarView())),
-            Tile(id: "الورد والإحصائيات", icon: "chart.bar.xaxis", dest: AnyView(ProgressDashboardView(user: user))),
             Tile(id: "الحفظ والمراجعة", icon: "brain.head.profile", dest: AnyView(HifzView(store: store, user: user))),
             Tile(id: "الإعدادات", icon: "gearshape", dest: AnyView(SettingsView())),
         ]

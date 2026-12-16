@@ -13,7 +13,6 @@ struct ReaderView: View {
     @State private var selectedAyah: Ayah?
     @State private var fullScreen = false
     @State private var showGoTo = false
-    @State private var logTask: Task<Void, Never>?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var mode: ReaderMode { ReaderMode(rawValue: modeRaw) ?? .mushaf }
@@ -37,8 +36,6 @@ struct ReaderView: View {
                 case .mushaf: mushaf
                 case .text: TextReaderView(store: store, user: user, sura: currentSuraForPage?.id ?? 1, onSelect: { selectedAyah = $0 })
                 }
-                // تنبيه المراجعة البشرية يبقى ظاهراً حتى يُعتمد النص فعلياً
-                if let m = app.manifest, !m.isApproved, !fullScreen { PreviewBanner() }
             }
             .background(Color.qBackground.ignoresSafeArea())
             .navigationTitle(currentSuraForPage?.name ?? "المصحف")
@@ -69,12 +66,11 @@ struct ReaderView: View {
                 }
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = keepAwake; scheduleLog(app.readerPage) }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; logTask?.cancel() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = keepAwake }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: keepAwake) { UIApplication.shared.isIdleTimerDisabled = $0 }
         .onChange(of: app.readerPage) { p in
             app.savePosition(p)
-            scheduleLog(p)
         }
         .onChange(of: audio.currentAyahID) { id in
             guard let id, let a = store.ayah(id: id), a.page != app.readerPage, mode == .mushaf else { return }
@@ -146,13 +142,4 @@ struct ReaderView: View {
         }
     }
 
-    /// تسجيل الصفحة كمقروءة بعد بقاء القارئ عليها 4 ثوانٍ على الأقل
-    private func scheduleLog(_ page: Int) {
-        logTask?.cancel()
-        logTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard !Task.isCancelled, app.readerPage == page else { return }
-            user.logPageRead(page)
-        }
-    }
 }

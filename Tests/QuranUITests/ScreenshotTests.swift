@@ -36,14 +36,6 @@ final class ScreenshotTests: XCTestCase {
         return true
     }
 
-    /// السماح بالموقع عند ظهور نافذة النظام (الموقع محدد مسبقاً على المحاكي: العين)
-    private func allowLocation() {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow While Using App", "Allow Once", "السماح أثناء استخدام التطبيق"] {
-            let b = springboard.buttons[label]
-            if b.waitForExistence(timeout: 4) { b.tap(); return }
-        }
-    }
 
     func testCaptureScreenshots() {
         continueAfterFailure = true
@@ -90,27 +82,7 @@ final class ScreenshotTests: XCTestCase {
             if morning.waitForExistence(timeout: 5) { morning.tap(); sleep(3); shot("10-أذكار-الصباح"); back(app) }
             back(app)
         }
-        if openTile(app, "more-circle.hexagongrid") {
-            let b = app.buttons["tasbih-button"]
-            for _ in 0..<7 { b.tap() }
-            sleep(1)
-            shot("11-السبحة")
-            back(app)
-        }
         if openTile(app, "more-moon.stars") { shot("12-التقويم-الهجري"); back(app) }
-        if openTile(app, "more-clock") {
-            allowLocation()
-            sleep(4)
-            shot("12ب-مواقيت-الصلاة")
-            back(app)
-        }
-        if openTile(app, "more-location.north.line") {
-            allowLocation()
-            sleep(4)
-            shot("12ج-القبلة")
-            back(app)
-        }
-        if openTile(app, "more-chart.bar.xaxis") { shot("13-الورد-والإحصائيات"); back(app) }
         if openTile(app, "more-gearshape") {
             shot("14-الإعدادات")
             let link = app.buttons["تقرير التدقيق"]

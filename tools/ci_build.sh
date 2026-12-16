@@ -117,8 +117,6 @@ if [ "$MODE" = "shots" ]; then
   xcrun simctl boot "$DEV" 2>/dev/null || true
   xcrun simctl bootstatus "$DEV" -b >/dev/null 2>&1 || true
   xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 2>/dev/null || true
-  # موقع حقيقي لاختبار المواقيت والقبلة: مدينة العين
-  xcrun simctl location "$DEV" set 24.2075,55.7447 2>/dev/null || true
   run_tests "$DEV" "shots-$UI_DEVICE" -only-testing:QuranUITests/ScreenshotTests || true
   mkdir -p Screenshots/raw
   # آخر محاولة ناجحة (الأصلية أو الإعادة)
