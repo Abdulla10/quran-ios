@@ -8,6 +8,9 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments += args
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 180))
+        let splash = app.otherElements["splash"]
+        let gone = NSPredicate(format: "exists == false")
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: splash)], timeout: 60)
         sleep(2)
         return app
     }

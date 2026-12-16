@@ -40,6 +40,7 @@ struct ListenView: View {
         return HStack(spacing: 12) {
             Button { audio.play(sura: s.id, from: 1, to: s.ayahCount, store: store) } label: {
                 Image(systemName: "play.circle.fill").font(.title2).foregroundColor(.qPrimary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("تشغيل سورة \(s.name)")
@@ -54,11 +55,15 @@ struct ListenView: View {
             } else if complete {
                 Menu {
                     Button("حذف التحميل", role: .destructive) { downloader.delete(reciter: audio.reciter, sura: s.id, ayahCount: s.ayahCount) }
-                } label: { Image(systemName: "checkmark.circle.fill").foregroundColor(.qGold) }
+                } label: {
+                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundColor(.qGoldText)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
                     .accessibilityLabel("محمّلة للاستماع دون إنترنت")
             } else {
                 Button { Task { await downloader.download(reciter: audio.reciter, sura: s.id, ayahCount: s.ayahCount) } } label: {
-                    Image(systemName: "arrow.down.circle").foregroundColor(.qPrimary)
+                    Image(systemName: "arrow.down.circle").font(.title3).foregroundColor(.qPrimary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("تحميل سورة \(s.name)")

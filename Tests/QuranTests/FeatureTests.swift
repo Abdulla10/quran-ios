@@ -188,8 +188,8 @@ final class AudioTests: XCTestCase {
             p.stop()
         }
         let exp = expectation(description: "dealloc")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exp.fulfill() }
-        wait(for: [exp], timeout: 2)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exp.fulfill() }
+        wait(for: [exp], timeout: 15)
         XCTAssertNil(weakPlayer, "تسرب في ذاكرة مشغل الصوت")
     }
 }

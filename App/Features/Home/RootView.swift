@@ -15,6 +15,7 @@ struct RootView: View {
         }
         .preferredColorScheme(ThemeChoice(rawValue: theme)?.scheme)
         .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.locale, Locale(identifier: "ar_AE@numbers=arab"))
         .tint(.qPrimary)
         .task {
             async let boot: Void = app.boot()
@@ -77,10 +78,11 @@ struct PreviewBanner: View {
     var body: some View {
         Label("نسخة معاينة: لم يُعتمد النص بعد المراجعة البشرية", systemImage: "exclamationmark.triangle.fill")
             .font(.caption2)
-            .foregroundColor(.black)
+            .foregroundColor(Color(UIColor(hex: 0x1C1600)))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 3)
-            .background(Color.qGold.opacity(0.9), ignoresSafeAreaEdges: [])
+            .background(Color.qGold, ignoresSafeAreaEdges: [])
+            .accessibilityElement(children: .combine)
     }
 }
 

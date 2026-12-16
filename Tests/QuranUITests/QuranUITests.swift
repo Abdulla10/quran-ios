@@ -29,7 +29,7 @@ final class QuranUITests: XCTestCase {
         let sura = app.buttons["sura-2"]
         XCTAssertTrue(sura.waitForExistence(timeout: 5))
         sura.tap()
-        XCTAssertTrue(app.otherElements["mushaf-page-2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-2"].firstMatch.waitForExistence(timeout: 5))
     }
 
     /// التقليب من اليمين إلى اليسار: السحب نحو اليمين ينقل إلى الصفحة التالية كما في المصحف الورقي
@@ -39,11 +39,11 @@ final class QuranUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
         if XCUIDevice.shared.orientation.isLandscape { XCUIDevice.shared.orientation = .portrait }
-        XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-50"].firstMatch.waitForExistence(timeout: 10))
         app.swipeRight()
-        XCTAssertTrue(app.otherElements["mushaf-page-51"].waitForExistence(timeout: 10), "السحب لليمين يجب أن يفتح الصفحة التالية")
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-51"].firstMatch.waitForExistence(timeout: 10), "السحب لليمين يجب أن يفتح الصفحة التالية")
         app.swipeLeft()
-        XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-50"].firstMatch.waitForExistence(timeout: 10))
     }
 
     /// الوضع الأفقي: على الآيباد تظهر صفحتان متقابلتان (الفردية يميناً)، وعلى الآيفون صفحة واحدة بلا قص
@@ -56,13 +56,13 @@ final class QuranUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         sleep(3)
         if UIDevice.current.userInterfaceIdiom == .pad {
-            let right = app.otherElements["mushaf-page-49"], left = app.otherElements["mushaf-page-50"]
+            let right = app.descendants(matching: .any)["mushaf-page-49"].firstMatch, left = app.descendants(matching: .any)["mushaf-page-50"].firstMatch
             XCTAssertTrue(right.waitForExistence(timeout: 10) && left.exists, "صفحتان متقابلتان")
             XCTAssertGreaterThan(right.frame.midX, left.frame.midX, "الصفحة الفردية على اليمين")
             XCTAssertLessThanOrEqual(right.frame.maxX, app.frame.maxX + 1)
             XCTAssertGreaterThanOrEqual(left.frame.minX, app.frame.minX - 1)
         } else {
-            XCTAssertTrue(app.otherElements["mushaf-page-50"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-50"].firstMatch.waitForExistence(timeout: 10))
         }
     }
 

@@ -8,6 +8,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var heading: CLHeading?
     @Published private(set) var status: CLAuthorizationStatus
     @Published private(set) var placeName: String?
+    /// المنطقة الزمنية للموقع نفسه (لا منطقة الجهاز) حتى تكون المواقيت صحيحة في أي مكان
+    @Published private(set) var timeZone: TimeZone = .current
     @Published private(set) var errorMessage: String?
     private let manager = CLLocationManager()
 
@@ -51,8 +53,9 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         Task { @MainActor in
             self.location = loc
             self.errorMessage = nil
-            if let p = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
+            if let p = try? await CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "ar")).first {
                 self.placeName = [p.locality, p.country].compactMap { $0 }.joined(separator: "، ")
+                if let tz = p.timeZone { self.timeZone = tz }
             }
         }
     }

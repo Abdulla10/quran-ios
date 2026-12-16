@@ -10,26 +10,27 @@ struct PrayerTimesView: View {
     private var method: CalculationMethod { CalculationMethod(rawValue: methodRaw) ?? .dubai }
     private var asr: AsrMethod { AsrMethod(rawValue: asrRaw) ?? .standard }
 
-    private static let timeFormatter: DateFormatter = {
+    private func timeString(_ d: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "ar")
-        f.timeStyle = .short
-        return f
-    }()
+        f.locale = Locale(identifier: "ar_AE@numbers=arab")
+        f.timeZone = location.timeZone
+        f.dateFormat = "h:mm a"
+        return f.string(from: d)
+    }
 
     var body: some View {
         List {
             Section {
                 if let loc = location.location {
                     let day = PrayerCalculator.calculate(date: date, latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude,
-                                                         timeZone: .current, method: method, asr: asr)
+                                                         timeZone: location.timeZone, method: method, asr: asr)
                     if let p = location.placeName { Label(p, systemImage: "mappin.and.ellipse").foregroundColor(.qSecondary) }
                     DatePicker("التاريخ", selection: $date, displayedComponents: .date)
                     ForEach(day.ordered, id: \.0) { name, time in
                         HStack {
                             Text(name).font(.headline)
                             Spacer()
-                            Text(time.map { Self.timeFormatter.string(from: $0) } ?? "غير متاح لهذا الموقع")
+                            Text(time.map { timeString($0) } ?? "غير متاح لهذا الموقع")
                                 .monospacedDigit()
                                 .foregroundColor(isNext(time, in: day) ? Color.qGoldText : Color.qText)
                                 .fontWeight(isNext(time, in: day) ? .bold : .regular)
@@ -92,16 +93,16 @@ struct QiblaView: View {
                 .rotationEffect(.degrees(-(heading ?? 0)))
                 .animation(.easeOut(duration: 0.25), value: heading)
 
-                Text("اتجاه القبلة: \(Int(bearing.rounded()))° من الشمال الجغرافي").font(.headline)
-                Text("المسافة إلى الكعبة المشرفة: \(Int(Qibla.distanceKm(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude))) كم")
+                Text("اتجاه القبلة: \(ArabicNumber.string(Int(bearing.rounded())))° من الشمال الجغرافي").font(.headline)
+                Text("المسافة إلى الكعبة المشرفة: \(ArabicNumber.string(Int(Qibla.distanceKm(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude)))) كم")
                     .foregroundColor(.qSecondary)
                 if heading == nil {
                     Text("البوصلة غير متاحة؛ الزاوية أعلاه محسوبة من الشمال الجغرافي.").font(.footnote).foregroundColor(.qSecondary)
                 } else if accuracy < 0 || accuracy > 20 {
-                    Label("دقة البوصلة ضعيفة الآن (±\(accuracy < 0 ? 0 : Int(accuracy))°). حرّك الجهاز على شكل الرقم 8 وابتعد عن المعادن والأجهزة الكهربائية.",
+                    Label("دقة البوصلة ضعيفة الآن (±\(ArabicNumber.string(accuracy < 0 ? 0 : Int(accuracy)))°). حرّك الجهاز على شكل الرقم 8 وابتعد عن المعادن والأجهزة الكهربائية.",
                           systemImage: "exclamationmark.triangle").font(.footnote).foregroundColor(.orange)
                 } else {
-                    Text("دقة البوصلة: ±\(Int(accuracy))°").font(.footnote).foregroundColor(.qSecondary)
+                    Text("دقة البوصلة: ±\(ArabicNumber.string(Int(accuracy)))°").font(.footnote).foregroundColor(.qSecondary)
                 }
             } else {
                 Button { location.request() } label: { Label("تحديد موقعي", systemImage: "location") }
