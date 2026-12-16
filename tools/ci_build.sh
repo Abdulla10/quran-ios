@@ -111,9 +111,28 @@ run_tests() {   # $1 المعرّف  $2 الاسم  $3.. خيارات إضافي
   return $st
 }
 status=0
+case "$UI_DEVICE" in small) DEV=$SIM_SMALL;; ipad) DEV=$SIM_IPAD;; *) DEV=$SIM_MAIN;; esac
+if [ "$MODE" = "shots" ]; then
+  # تشغيل التطبيق على المحاكي والتقاط صور حقيقية للشاشات
+  xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 2>/dev/null || true
+  run_tests "$DEV" "shots-$UI_DEVICE" -only-testing:QuranUITests/ScreenshotTests || true
+  mkdir -p Screenshots/raw
+  xcrun xcresulttool export attachments --path "Reports/Tests-shots-$UI_DEVICE.xcresult" --output-path Screenshots/raw || true
+  python3 - "$UI_DEVICE" <<'PY'
+import json, os, shutil, sys, glob
+dev = sys.argv[1]; raw = "Screenshots/raw"; out = f"Screenshots/{dev}"; os.makedirs(out, exist_ok=True)
+for m in glob.glob(f"{raw}/manifest.json"):
+    for test in json.load(open(m)):
+        for a in test.get("attachments", []):
+            name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
+            base = name.split("_0_")[0] if "_0_" in name else os.path.splitext(name)[0]
+            shutil.copy(os.path.join(raw, a["exportedFileName"]), os.path.join(out, base + ".png"))
+print(sorted(os.listdir(out)))
+PY
+  exit 0
+fi
 if [ "$MODE" = "ui" ]; then
-  case "$UI_DEVICE" in small) DEV=$SIM_SMALL;; ipad) DEV=$SIM_IPAD;; *) DEV=$SIM_MAIN;; esac
-  run_tests "$DEV" "UI-$UI_DEVICE" -only-testing:QuranUITests || status=1
+  run_tests "$DEV" "UI-$UI_DEVICE" -only-testing:QuranUITests -skip-testing:QuranUITests/ScreenshotTests || status=1
 else
   run_tests "$SIM_MAIN" "unit" -only-testing:QuranTests || status=1
 fi

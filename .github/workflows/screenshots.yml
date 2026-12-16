@@ -1,0 +1,44 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  shots:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [large, ipad]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: Capture screenshots (${{ matrix.device }})
+        env:
+          MODE: shots
+          UI_DEVICE: ${{ matrix.device }}
+          RELEASE_GATE: "0"
+        run: bash tools/ci_build.sh
+      - name: Publish screenshots to branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          D=${{ matrix.device }}
+          cd "Screenshots/$D"
+          git init -q
+          git checkout -q -b "screenshots-$D"
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Screenshots $D"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "screenshots-$D"
