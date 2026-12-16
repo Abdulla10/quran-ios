@@ -79,6 +79,9 @@ final class QuranUITests: XCTestCase {
         app.launchArguments += ["-lastPage", "77", "-readerMode", "mushaf"]
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
+        let splash = app.otherElements["splash"]
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: splash)], timeout: 60)
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-77"].firstMatch.waitForExistence(timeout: 10))
         let button = app.buttons["bookmark-page"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.tap()
