@@ -17,6 +17,7 @@ struct ListenView: View {
                     if let e = audio.errorMessage { Text(e).foregroundColor(.red).font(.footnote) }
                 } footer: {
                     Text("التلاوات من موقع EveryAyah بملفات مستقلة لكل آية، ويُظلَّل في المصحف الآية التي يُتلى ملفها فعلياً.")
+                        .foregroundColor(.qSecondary)
                 }
                 Section("السور") {
                     ForEach(filtered) { s in row(s) }

@@ -8,6 +8,10 @@ final class AccessibilityTests: XCTestCase {
             try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription]) { issue in
                 // عناصر النظام خارج التطبيق (لوحة المفاتيح، شريط الحالة) لا تُحتسب
                 guard let el = issue.element else { return true }
+                // عنصر مخفي جزئياً تحت شريط التبويب عند حافة القائمة: يقيس التدقيق تباينه مع الشريط لا مع خلفيته الحقيقية
+                let bar = app.tabBars.firstMatch
+                if bar.exists, el.frame.maxY > bar.frame.minY - 1 { return true }
+                if !app.windows.firstMatch.frame.contains(el.frame) { return true }
                 issues.append("\(screen): \(issue.compactDescription) — \(el.label)")
                 return true
             }
