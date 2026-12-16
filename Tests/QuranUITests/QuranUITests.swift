@@ -188,14 +188,24 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(label.waitForExistence(timeout: 5))
         let clean = label.label.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }
         XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ من ٤")
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()   // آية الكرسي مرة واحدة
+        tapVisibleCounter()   // آية الكرسي مرة واحدة
         expectation(for: NSPredicate(format: "label CONTAINS %@", "٢"), evaluatedWith: label)
         waitForExpectations(timeout: 5)
         for _ in 0..<3 {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ AND isHittable == true", "dhikr-counter")).firstMatch.tap()
+            tapVisibleCounter()
             usleep(300_000)
         }
         expectation(for: NSPredicate(format: "label CONTAINS %@", "٣"), evaluatedWith: label)
         waitForExpectations(timeout: 5)
+    }
+
+    /// صفحات الأذكار المجاورة موجودة في الشجرة، فنضغط عدّاد الصفحة الظاهرة فقط
+    private func tapVisibleCounter() {
+        let all = app.buttons.matching(identifier: "dhikr-counter")
+        for k in 0..<all.count where all.element(boundBy: k).isHittable {
+            all.element(boundBy: k).tap()
+            return
+        }
+        XCTFail("لا يوجد عدّاد ظاهر")
     }
 }
