@@ -117,7 +117,10 @@ if [ "$MODE" = "shots" ]; then
   xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 2>/dev/null || true
   run_tests "$DEV" "shots-$UI_DEVICE" -only-testing:QuranUITests/ScreenshotTests || true
   mkdir -p Screenshots/raw
-  xcrun xcresulttool export attachments --path "Reports/Tests-shots-$UI_DEVICE.xcresult" --output-path Screenshots/raw || true
+  # آخر محاولة ناجحة (الأصلية أو الإعادة)
+  BUNDLE=$(ls -dt Reports/Tests-shots-"$UI_DEVICE"*.xcresult | head -1)
+  echo "تصدير الصور من $BUNDLE"
+  xcrun xcresulttool export attachments --path "$BUNDLE" --output-path Screenshots/raw || true
   python3 - "$UI_DEVICE" <<'PY'
 import json, os, shutil, sys, glob
 dev = sys.argv[1]; raw = "Screenshots/raw"; out = f"Screenshots/{dev}"; os.makedirs(out, exist_ok=True)

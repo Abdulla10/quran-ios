@@ -58,10 +58,13 @@ final class ScreenshotTests: XCTestCase {
             field.typeText("الرحمن الرحيم")
             sleep(4)
             shot("06-البحث")
-            // إخفاء لوحة المفاتيح حتى يظهر شريط التبويب
-            let key = app.keyboards.buttons["search"].firstMatch
-            if key.exists { key.tap() } else { field.typeText("\n") }
-            sleep(1)
+            // إلغاء البحث حتى يظهر شريط التبويب (في الآيباد يختفي أثناء البحث)
+            let cancel = app.buttons["إلغاء"].firstMatch
+            if cancel.exists { cancel.tap() } else {
+                let key = app.keyboards.buttons["search"].firstMatch
+                if key.exists { key.tap() }
+            }
+            sleep(2)
         }
 
         tab(app, "الاستماع").tap(); sleep(2)
