@@ -19,81 +19,6 @@ extension QuranStore {
     }
 }
 
-/// رمز مكية/مدنية مرسوم بأشكال بسيطة: الكعبة للمكية، والقبة للمدنية
-struct RevelationIcon: View {
-    let meccan: Bool
-    var size: CGFloat = 34
-
-    var body: some View {
-        Group {
-            if meccan { kaaba } else { dome }
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel(meccan ? "سورة مكية" : "سورة مدنية")
-    }
-
-    private var kaaba: some View {
-        GeometryReader { g in
-            let w = g.size.width
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: w * 0.06)
-                    .fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.05)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: w * 0.78, height: w * 0.74)
-                    .offset(y: w * 0.16)
-                Rectangle()
-                    .fill(Color.qGold)
-                    .frame(width: w * 0.78, height: w * 0.08)
-                    .offset(y: w * 0.30)
-                Rectangle()
-                    .fill(Color.qGold.opacity(0.85))
-                    .frame(width: w * 0.12, height: w * 0.26)
-                    .offset(x: w * 0.18, y: w * 0.60)
-            }
-            .frame(width: w, height: w)
-        }
-    }
-
-    private var dome: some View {
-        GeometryReader { g in
-            let w = g.size.width
-            ZStack(alignment: .bottom) {
-                // القاعدة
-                RoundedRectangle(cornerRadius: w * 0.04)
-                    .fill(Color(white: 0.88))
-                    .overlay(RoundedRectangle(cornerRadius: w * 0.04).stroke(Color(white: 0.6), lineWidth: 0.6))
-                    .frame(width: w * 0.78, height: w * 0.26)
-                // القبة
-                DomeShape()
-                    .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.72, blue: 0.36), Color(red: 0.05, green: 0.42, blue: 0.18)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: w * 0.62, height: w * 0.52)
-                    .offset(y: -w * 0.25)
-                // الهلال/القمة
-                Capsule()
-                    .fill(Color.qGold)
-                    .frame(width: w * 0.05, height: w * 0.16)
-                    .offset(y: -w * 0.76)
-            }
-            .frame(width: w, height: w)
-        }
-    }
-}
-
-private struct DomeShape: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.maxY))
-        p.addCurve(to: CGPoint(x: r.midX, y: r.minY),
-                   control1: CGPoint(x: r.minX, y: r.midY * 0.9),
-                   control2: CGPoint(x: r.midX - r.width * 0.12, y: r.minY + r.height * 0.05))
-        p.addCurve(to: CGPoint(x: r.maxX, y: r.maxY),
-                   control1: CGPoint(x: r.midX + r.width * 0.12, y: r.minY + r.height * 0.05),
-                   control2: CGPoint(x: r.maxX, y: r.midY * 0.9))
-        p.closeSubpath()
-        return p
-    }
-}
-
 /// فهرس الصفحات: كل صفحة من صفحات المصحف الـ604 في سطر، والضغط عليها يفتحها
 struct PagesIndexView: View {
     @EnvironmentObject var app: AppState
@@ -114,7 +39,7 @@ struct PagesIndexView: View {
                                 .buttonStyle(.plain)
                                 .id(e.id)
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("صفحة \(e.id)، سورة \(e.sura.name)، الجزء \(e.juz)")
+                                .accessibilityLabel("صفحة \(e.id)، سورة \(e.sura.name) رقم \(e.sura.id)، \(e.sura.revelationName)، الجزء \(e.juz)")
                                 .accessibilityIdentifier("page-row-\(e.id)")
                         }
                     }
@@ -130,8 +55,8 @@ struct PagesIndexView: View {
 
     private var headerRow: some View {
         HStack(spacing: 0) {
-            Text("الجزء").frame(width: 56)
-            Text("السورة").frame(maxWidth: .infinity)
+            Text("السورة").frame(width: 56)
+            Spacer().frame(maxWidth: .infinity)
             Text("الصفحة").frame(width: 96)
         }
         .font(.caption.weight(.semibold))
@@ -143,7 +68,7 @@ struct PagesIndexView: View {
     private func row(_ e: PageEntry) -> some View {
         let current = e.id == app.readerPage
         return HStack(spacing: 0) {
-            Text(ArabicNumber.string(e.juz))
+            Text(ArabicNumber.string(e.sura.id))
                 .font(.title3).foregroundColor(.white)
                 .frame(width: 56)
             HStack(spacing: 10) {
@@ -153,15 +78,19 @@ struct PagesIndexView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Spacer(minLength: 6)
-                RevelationIcon(meccan: e.sura.isMeccan, size: 40)
+                RevelationIcon(meccan: e.sura.isMeccan, size: 50)
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(current ? Color(red: 0.95, green: 0.91, blue: 0.78) : Color(red: 0.996, green: 0.984, blue: 0.937))
-            Text(ArabicNumber.string(e.id))
-                .font(.title3.weight(current ? .bold : .regular))
-                .foregroundColor(current ? .qGold : .white)
-                .frame(width: 96)
+            VStack(spacing: 2) {
+                Text(ArabicNumber.string(e.id))
+                    .font(.title3.weight(current ? .bold : .regular))
+                    .foregroundColor(current ? .qGold : .white)
+                Text("الجزء \(ArabicNumber.string(e.juz))")
+                    .font(.caption2).foregroundColor(.white.opacity(0.75))
+            }
+            .frame(width: 96)
         }
         .frame(height: rowHeight)
         .overlay(Rectangle().fill(Color.gray.opacity(0.45)).frame(height: 0.5), alignment: .bottom)
