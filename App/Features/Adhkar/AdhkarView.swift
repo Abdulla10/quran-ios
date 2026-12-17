@@ -9,6 +9,9 @@ struct DhikrItem: Identifiable, Hashable, Codable {
     let text: String?
     let count: Int
     let source: String?
+    /// فضل الذكر وتخريجه (للأذكار المأثورة المستوردة من ملف موثق)
+    var virtue: String? = nil
+    var reference: String? = nil
 }
 
 struct DhikrCategory: Identifiable, Hashable, Codable {
@@ -97,20 +100,20 @@ struct AdhkarListView: View {
 struct DhikrCategoryView: View {
     let category: DhikrCategory
     let store: QuranStore
+    @EnvironmentObject var audio: AudioPlayer
     @State private var counts: [String: Int] = [:]
     @State private var page = 0
+    @AppStorage("favoriteAdhkar") private var favoritesRaw = ""
 
     private var total: Int { category.items.count }
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            progressLine
             TabView(selection: $page) {
                 ForEach(Array(category.items.enumerated()), id: \.offset) { i, item in
-                    DhikrPage(item: item, store: store, done: counts[item.id, default: 0]) {
-                        count(item, at: i)
-                    }
-                    .tag(i)
+                    DhikrPage(item: item, store: store, done: counts[item.id, default: 0]) { count(item, at: i) }
+                        .tag(i)
                 }
                 FinishedPage(title: category.title) {
                     counts = [:]
@@ -120,33 +123,119 @@ struct DhikrCategoryView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.35), value: page)
+            if page < total { bottomBar(category.items[page], index: page) }
         }
         .background(Color.qBackground.ignoresSafeArea())
         .navigationTitle(category.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var header: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(page < total ? "\(ArabicNumber.string(page + 1)) من \(ArabicNumber.string(total))" : "تم بحمد الله")
-                    .font(.subheadline.weight(.semibold)).foregroundColor(.qSecondary)
-                    .accessibilityIdentifier("dhikr-page-label")
-                Spacer()
-                Text("اسحب للانتقال").font(.caption).foregroundColor(.qSecondary)
+    private var progressLine: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.qGold.opacity(0.18))
+                Rectangle().fill(Color.qGold)
+                    .frame(width: g.size.width * CGFloat(min(page + 1, total)) / CGFloat(max(total, 1)))
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.qGold.opacity(0.2))
-                    Capsule().fill(Color.qGold).frame(width: g.size.width * CGFloat(min(page, total)) / CGFloat(max(total, 1)))
+        }
+        .frame(height: 3)
+        .environment(\.layoutDirection, .rightToLeft)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: الشريط السفلي: المفضلة، الإعادة، العداد، الاستماع، المشاركة
+
+    private func bottomBar(_ item: DhikrItem, index: Int) -> some View {
+        let done = counts[item.id, default: 0]
+        let fav = favorites.contains(item.id)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(ArabicNumber.string(index + 1)) | \(ArabicNumber.string(total))")
+                .font(.caption2.monospacedDigit()).foregroundColor(.qSecondary)
+                .padding(.horizontal, 22)
+                .accessibilityIdentifier("dhikr-page-label")
+            HStack(spacing: 4) {
+                barButton(fav ? "star.fill" : "star", fav ? "إزالة من المفضلة" : "إضافة للمفضلة", tint: fav ? .qGold : .qText) {
+                    toggleFavorite(item)
+                }
+                if done > 0 {
+                    barButton("arrow.counterclockwise", "إعادة العد") { counts[item.id] = 0 }
+                } else {
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                Spacer()
+                counterButton(item, done: done, index: index)
+                Spacer()
+                if let r = item.quran {
+                    let playing = audio.isPlaying && audio.current.map { $0.sura == r.sura && (r.from...r.to).contains($0.aya) } == true
+                    barButton(playing ? "pause.fill" : "play.fill", playing ? "إيقاف التلاوة" : "استماع") {
+                        if playing { audio.togglePause() } else { audio.play(sura: r.sura, from: r.from, to: r.to, store: store, repeatEach: 1) }
+                    }
+                } else {
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                ShareLink(item: shareText(item)) {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(.qText).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("مشاركة")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Color.qCard))
+            .overlay(Capsule().stroke(Color.qFrame.opacity(0.35), lineWidth: 0.8))
+            .padding(.horizontal, 12)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func counterButton(_ item: DhikrItem, done: Int, index: Int) -> some View {
+        let finished = done >= item.count
+        return Button { count(item, at: index) } label: {
+            ZStack {
+                Circle().fill(finished ? Color.qGold : Color.qEmerald)
+                Circle().trim(from: 0, to: CGFloat(min(done, item.count)) / CGFloat(max(item.count, 1)))
+                    .stroke(Color.qGold, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(2.5)
+                if finished {
+                    Image(systemName: "checkmark").font(.title3.weight(.bold)).foregroundColor(.qNight)
+                } else {
+                    Text(ArabicNumber.string(item.count - done))
+                        .font(.system(size: 22, weight: .bold)).foregroundColor(.white)
                 }
             }
-            .frame(height: 5)
-            .environment(\.layoutDirection, .rightToLeft)
+            .frame(width: 58, height: 58)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .buttonStyle(.plain)
+        .accessibilityLabel(finished ? "اكتمل" : "عدّ، متبقي \(item.count - done)")
+        .accessibilityIdentifier("dhikr-counter")
+    }
+
+    private func barButton(_ icon: String, _ label: String, tint: Color = .qText, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold))
+                .foregroundColor(tint).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var favorites: Set<String> { Set(favoritesRaw.split(separator: "\n").map(String.init)) }
+
+    private func toggleFavorite(_ item: DhikrItem) {
+        var f = favorites
+        if f.contains(item.id) { f.remove(item.id) } else { f.insert(item.id) }
+        favoritesRaw = f.sorted().joined(separator: "\n")
+    }
+
+    private func shareText(_ item: DhikrItem) -> String {
+        var parts: [String] = []
+        if let r = item.quran {
+            parts.append(store.ayat(sura: r.sura, from: r.from, to: r.to).map(\.textWithoutEndMark).joined(separator: " "))
+            parts.append("«\(store.sura(r.sura)?.name ?? "")»")
+        } else if let t = item.text { parts.append(t) }
+        if let v = item.virtue { parts.append(v) }
+        return parts.joined(separator: "\n")
     }
 
     private func count(_ item: DhikrItem, at i: Int) {
@@ -167,75 +256,69 @@ struct DhikrCategoryView: View {
     }
 }
 
+/// عدد المرات بالكلمات كما يُكتب في كتب الأذكار
+enum TimesWord {
+    static func text(_ n: Int) -> String {
+        switch n {
+        case 1: return "مرة واحدة"
+        case 2: return "مرتان"
+        case 3: return "ثلاث مرات"
+        case 4: return "أربع مرات"
+        case 7: return "سبع مرات"
+        case 10: return "عشر مرات"
+        case 33: return "ثلاث وثلاثون مرة"
+        case 100: return "مائة مرة"
+        default: return "\(ArabicNumber.string(n)) مرات"
+        }
+    }
+}
+
 private struct DhikrPage: View {
     let item: DhikrItem
     let store: QuranStore
     let done: Int
     let onTap: () -> Void
 
-    private var finished: Bool { done >= item.count }
-
     var body: some View {
-        VStack(spacing: 14) {
-            ScrollView {
-                VStack(spacing: 12) {
-                    if let s = item.source {
-                        Text(s).font(.headline).foregroundColor(.qGoldText)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let r = item.quran {
+                    if r.from == 1, let s = store.sura(r.sura), s.hasBasmala {
+                        Text(store.basmala)
+                            .font(QuranFont.swiftUI(22))
+                            .foregroundColor(.qGoldText)
                     }
-                    VStack(spacing: 10) {
-                        if let r = item.quran {
-                            if r.from == 1, let s = store.sura(r.sura), s.hasBasmala {
-                                Text(store.basmala).font(QuranFont.swiftUI(22)).frame(maxWidth: .infinity)
-                            }
-                            Text(store.ayat(sura: r.sura, from: r.from, to: r.to).map(\.text).joined(separator: " "))
-                                .font(QuranFont.swiftUI(26)).lineSpacing(14)
-                                .multilineTextAlignment(.center)
-                        } else if let t = item.text {
-                            Text(t).font(.title3).lineSpacing(10).multilineTextAlignment(.center)
-                        }
-                    }
-                    .foregroundColor(.qText)
-                    .padding(20)
+                    Text(store.ayat(sura: r.sura, from: r.from, to: r.to).map(\.text).joined(separator: " "))
+                        .font(QuranFont.swiftUI(25))
+                        .lineSpacing(16)
+                        .foregroundColor(.qText)
+                        .multilineTextAlignment(.leading)
+                    Text("«\(store.sura(r.sura)?.name ?? "")»")
+                        .font(.headline).foregroundColor(.qGoldText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else if let t = item.text {
+                    Text(t).font(.system(size: 22)).lineSpacing(10).foregroundColor(.qText)
+                }
+                if let v = item.virtue {
+                    Text(v).font(.body).lineSpacing(6).foregroundColor(.qGoldText)
+                }
+                if let ref = item.reference {
+                    Text(ref).font(.subheadline).foregroundColor(.qGoldText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                Divider()
+                Text(TimesWord.text(item.count))
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.qSecondary)
                     .frame(maxWidth: .infinity)
-                    .qCard()
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .frame(maxWidth: 700)
-                .frame(maxWidth: .infinity)
             }
-            .contentShape(Rectangle())
-            .onTapGesture { onTap() }
-            counter
-                .padding(.bottom, 18)
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private var counter: some View {
-        Button(action: onTap) {
-            ZStack {
-                Circle().fill(finished ? Color.qGold : Color.qEmerald)
-                Circle().trim(from: 0, to: CGFloat(min(done, item.count)) / CGFloat(max(item.count, 1)))
-                    .stroke(Color.qGold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(4)
-                VStack(spacing: 2) {
-                    if finished {
-                        Image(systemName: "checkmark").font(.title.weight(.bold))
-                    } else if item.count > 1 {
-                        Text(ArabicNumber.string(item.count - done)).font(.system(size: 34, weight: .bold))
-                        Text("متبقي").font(.caption2)
-                    } else {
-                        Text("التالي").font(.headline)
-                    }
-                }
-                .foregroundColor(finished ? .qNight : .white)
-            }
-            .frame(width: 96, height: 96)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(finished ? "اكتمل، الانتقال للتالي" : item.count > 1 ? "عدّ، متبقي \(item.count - done)" : "التالي")
-        .accessibilityIdentifier("dhikr-counter")
+        .contentShape(Rectangle())
+        .onTapGesture { onTap() }
     }
 }
 

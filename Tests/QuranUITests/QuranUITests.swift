@@ -187,7 +187,7 @@ final class QuranUITests: XCTestCase {
         let label = app.staticTexts["dhikr-page-label"]
         XCTAssertTrue(label.waitForExistence(timeout: 5))
         let clean = label.label.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }
-        XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ من ٤")
+        XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ | ٤")
         tapVisibleCounter()   // آية الكرسي مرة واحدة
         expectation(for: NSPredicate(format: "label CONTAINS %@", "٢"), evaluatedWith: label)
         waitForExpectations(timeout: 5)
