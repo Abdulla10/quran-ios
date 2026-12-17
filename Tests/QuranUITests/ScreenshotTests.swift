@@ -52,6 +52,11 @@ final class ScreenshotTests: XCTestCase {
 
         tab(app, "الفهرس").tap(); sleep(2)
         shot("04-الفهرس")
+        let pagesSeg = app.buttons["الصفحات"].firstMatch
+        if pagesSeg.waitForExistence(timeout: 5) {
+            pagesSeg.tap(); sleep(2); shot("04ب-فهرس-الصفحات")
+            app.buttons["السور"].firstMatch.tap(); sleep(1)
+        }
         app.buttons["الأجزاء"].firstMatch.tap(); sleep(2)
         shot("05-الأجزاء")
 

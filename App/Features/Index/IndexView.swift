@@ -12,6 +12,7 @@ struct IndexView: View {
             VStack(spacing: 0) {
                 Picker("", selection: $section) {
                     Text("السور").tag(0)
+                    Text("الصفحات").tag(4)
                     Text("الأجزاء").tag(1)
                     Text("الأحزاب").tag(2)
                     Text("المحفوظات").tag(3)
@@ -22,6 +23,7 @@ struct IndexView: View {
                 case 0: suras
                 case 1: juz
                 case 2: ahzab
+                case 4: PagesIndexView(store: store)
                 default: saved
                 }
             }
@@ -44,9 +46,10 @@ struct IndexView: View {
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(s.name).font(QuranFont.swiftUI(22)).foregroundColor(.qText)
-                                Text("\(ArabicNumber.string(s.ayahCount)) آية").font(.caption).foregroundColor(.qSecondary)
+                                Text("\(s.revelationName) · \(ArabicNumber.string(s.ayahCount)) آية").font(.caption).foregroundColor(.qSecondary)
                             }
                             Spacer()
+                            RevelationIcon(meccan: s.isMeccan, size: 30)
                             Text("ص \(ArabicNumber.string(s.startPage))").font(.caption).foregroundColor(.qSecondary)
                         }
                         .qCard()

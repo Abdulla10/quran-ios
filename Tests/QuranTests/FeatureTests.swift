@@ -153,3 +153,33 @@ final class PerformanceAndMemoryTests: XCTestCase {
         measure { _ = store.search("الله") }
     }
 }
+
+/// فهرس الصفحات وتصنيف مكية/مدنية
+final class PagesIndexTests: XCTestCase {
+    func testRevelationClassificationMatchesMadinahMushaf() throws {
+        guard case .verified(_, _, let store) = IntegrityEngine.verify() else { return XCTFail("فشل التحقق") }
+        XCTAssertEqual(store.suras.filter { !$0.isMeccan }.count, 28)
+        XCTAssertEqual(store.suras.filter { $0.isMeccan }.count, 86)
+        XCTAssertTrue(store.suras[0].isMeccan)          // الفاتحة
+        XCTAssertFalse(store.suras[1].isMeccan)         // البقرة
+        XCTAssertFalse(store.suras[12].isMeccan)        // الرعد مدنية في مصحف المدينة
+        XCTAssertTrue(store.suras[113].isMeccan)        // الناس
+    }
+
+    func testPageEntriesCoverAll604PagesInOrder() throws {
+        guard case .verified(_, _, let store) = IntegrityEngine.verify() else { return XCTFail("فشل التحقق") }
+        let e = store.pageEntries()
+        XCTAssertEqual(e.map(\.id), Array(1...604))
+        XCTAssertEqual(e[0].sura.id, 1)
+        XCTAssertEqual(e[1].sura.id, 2)
+        XCTAssertEqual(e[105].sura.id, 5, "صفحة ١٠٦ تبدأ فيها المائدة")
+        XCTAssertEqual(e[104].sura.id, 4, "صفحة ١٠٥ من النساء")
+        XCTAssertEqual(e[603].sura.id, 112, "الصفحة الأخيرة تبدأ فيها الإخلاص")
+        XCTAssertEqual(e[603].juz, 30)
+        XCTAssertEqual(e[0].juz, 1)
+        // كل سورة تظهر في صفحة بدايتها
+        for s in store.suras { XCTAssertTrue(e[s.startPage - 1].sura.startPage == s.startPage) }
+        // الجزء لا يتناقص
+        XCTAssertEqual(zip(e, e.dropFirst()).filter { $0.0.juz > $0.1.juz }.count, 0)
+    }
+}

@@ -199,6 +199,20 @@ final class QuranUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    /// فهرس الصفحات: يظهر ويفتح الصفحة المختارة في المصحف
+    func testPagesIndexOpensPage() {
+        tab(app, "الفهرس").tap()
+        let seg = app.buttons["الصفحات"].firstMatch
+        XCTAssertTrue(seg.waitForExistence(timeout: 10))
+        seg.tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "page-row-")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "صفوف الصفحات ظاهرة")
+        let id = row.identifier
+        let page = Int(id.replacingOccurrences(of: "page-row-", with: "")) ?? 0
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["mushaf-page-\(page)"].firstMatch.waitForExistence(timeout: 10), "فُتحت صفحة \(page)")
+    }
+
     /// صفحات الأذكار المجاورة موجودة في الشجرة، فنضغط عدّاد الصفحة الظاهرة فقط
     private func tapVisibleCounter() {
         let all = app.buttons.matching(identifier: "dhikr-counter")
