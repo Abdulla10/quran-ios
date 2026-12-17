@@ -75,6 +75,15 @@ final class AppState: ObservableObject {
         if case .verified(let m, _, _) = result { QuranFont.postscriptName = m.font.postscriptName }
         do { userStore = try UserStore() } catch { userStoreError = error.localizedDescription }
         outcome = result
+        // تجهيز الفهارس في الخلفية حتى تفتح فوراً
+        if case .verified(_, _, let store) = result {
+            Task.detached(priority: .utility) {
+                _ = store.pageStarts()
+                _ = store.juzList()
+                _ = store.rubMarks()
+                _ = store.quarterStarts()
+            }
+        }
     }
 
     func open(page: Int, highlight ayahID: Int? = nil) {

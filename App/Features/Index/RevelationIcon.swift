@@ -15,6 +15,29 @@ struct RevelationIcon: View {
         .accessibilityLabel(meccan ? "سورة مكية" : "سورة مدنية")
     }
 
+    /// صورة جاهزة تُرسم مرة واحدة وتُعاد في كل سطر (أسرع في القوائم الطويلة)
+    @MainActor private static var imageCache: [String: Image] = [:]
+
+    @MainActor
+    static func cachedImage(meccan: Bool, size: CGFloat) -> some View {
+        let key = "\(meccan)-\(Int(size))"
+        let img: Image
+        if let c = imageCache[key] {
+            img = c
+        } else {
+            let r = ImageRenderer(content: RevelationIcon(meccan: meccan, size: size))
+            r.scale = UIScreen.main.scale
+            if let ui = r.uiImage {
+                img = Image(uiImage: ui)
+                imageCache[key] = img
+            } else {
+                return AnyView(RevelationIcon(meccan: meccan, size: size))
+            }
+        }
+        return AnyView(img.resizable().frame(width: size, height: size)
+            .accessibilityLabel(meccan ? "سورة مكية" : "سورة مدنية"))
+    }
+
     private static func hex(_ v: UInt32, _ a: Double = 1) -> Color {
         Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255, opacity: a)
     }

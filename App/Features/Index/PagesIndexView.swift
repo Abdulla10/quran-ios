@@ -10,11 +10,11 @@ struct PageEntry: Identifiable {
 extension QuranStore {
     /// فهرس الصفحات الـ604: إذا بدأت سورة في الصفحة تُذكر هي، وإلا فالسورة التي تبدأ بها الصفحة
     func pageEntries() -> [PageEntry] {
-        (1...604).compactMap { p in
-            guard let first = ayat(page: p).first else { return nil }
-            let starting = suras.first { $0.startPage == p }
-            guard let s = starting ?? sura(first.sura) else { return nil }
-            return PageEntry(id: p, sura: s, juz: first.juz)
+        var startingSura: [Int: SuraInfo] = [:]
+        for s in suras where startingSura[s.startPage] == nil { startingSura[s.startPage] = s }
+        return pageStarts().compactMap { first in
+            guard let s = startingSura[first.page] ?? sura(first.sura) else { return nil }
+            return PageEntry(id: first.page, sura: s, juz: first.juz)
         }
     }
 }
@@ -78,7 +78,7 @@ struct PagesIndexView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Spacer(minLength: 6)
-                RevelationIcon(meccan: e.sura.isMeccan, size: 50)
+                RevelationIcon.cachedImage(meccan: e.sura.isMeccan, size: 50)
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

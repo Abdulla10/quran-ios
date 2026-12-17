@@ -182,4 +182,23 @@ final class PagesIndexTests: XCTestCase {
         // الجزء لا يتناقص
         XCTAssertEqual(zip(e, e.dropFirst()).filter { $0.0.juz > $0.1.juz }.count, 0)
     }
+
+    /// فتح فهارس الصفحات والأجزاء يجب أن يكون سريعاً
+    func testIndexQueriesAreFastAndCorrect() throws {
+        guard case .verified(_, _, let store) = IntegrityEngine.verify() else { return XCTFail("فشل التحقق") }
+        let t0 = Date()
+        let juz = store.juzList()
+        let pages = store.pageEntries()
+        let marks = store.rubMarks()
+        let elapsed = Date().timeIntervalSince(t0)
+        XCTAssertEqual(juz.count, 30)
+        XCTAssertEqual(juz.map(\.id), Array(1...30))
+        XCTAssertEqual(juz[3].start.sura, 3); XCTAssertEqual(juz[3].start.aya, 93)
+        XCTAssertEqual(pages.count, 604)
+        XCTAssertFalse(marks.isEmpty)
+        XCTAssertLessThan(elapsed, 1.5, "الفهارس أبطأ من المتوقع: \(elapsed) ثانية")
+        let t1 = Date()
+        _ = store.juzList(); _ = store.pageEntries()
+        XCTAssertLessThan(Date().timeIntervalSince(t1), 0.1, "المرة الثانية من الذاكرة")
+    }
 }

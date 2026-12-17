@@ -9,6 +9,29 @@ final class QuranStore {
     let basmala: String
     let quartersComplete: Bool
     private let lineCache = NSCache<NSNumber, NSArray>()
+    private let cacheLock = NSLock()
+    private var cachedJuz: [JuzInfo]?
+    private var cachedRub: [Ayah]?
+    private var cachedQuarters: [Ayah]?
+    private var cachedPageStarts: [Ayah]?
+
+    /// حساب مرة واحدة ثم إعادة الاستخدام (الفهارس لا تتغير لأن قاعدة البيانات للقراءة فقط)
+    private func cached<T>(_ slot: ReferenceWritableKeyPath<QuranStore, T?>, _ make: () -> T) -> T {
+        cacheLock.lock()
+        if let v = self[keyPath: slot] { cacheLock.unlock(); return v }
+        cacheLock.unlock()
+        let v = make()
+        cacheLock.lock(); self[keyPath: slot] = v; cacheLock.unlock()
+        return v
+    }
+
+    /// أول آية في كل صفحة (٦٠٤ صفوف) باستعلام واحد
+    func pageStarts() -> [Ayah] {
+        cached(\.cachedPageStarts) {
+            (try? db.query("SELECT \(Self.ayahColumns) FROM ayah WHERE id IN (SELECT MIN(id) FROM ayah GROUP BY page) ORDER BY page",
+                           map: Self.mapAyah)) ?? []
+        }
+    }
 
     static let ayahCount = 6236
     static let pageCount = 604
@@ -83,18 +106,24 @@ final class QuranStore {
     /// بدايات أرباع الأحزاب الـ240 (متاحة فقط بعد التحقق المتقاطع الناجح)
     func quarterStarts() -> [Ayah] {
         guard quartersComplete else { return [] }
-        return (try? db.query("SELECT \(Self.ayahColumns) FROM ayah a WHERE id = (SELECT MIN(id) FROM ayah b WHERE b.quarter = a.quarter) ORDER BY id",
-                              map: Self.mapAyah)) ?? []
+        return cached(\.cachedQuarters) {
+            (try? db.query("SELECT \(Self.ayahColumns) FROM ayah WHERE id IN (SELECT MIN(id) FROM ayah GROUP BY quarter) ORDER BY id",
+                           map: Self.mapAyah)) ?? []
+        }
     }
 
     func juzList() -> [JuzInfo] {
-        (try? db.query("SELECT \(Self.ayahColumns) FROM ayah a WHERE id = (SELECT MIN(id) FROM ayah b WHERE b.juz = a.juz) ORDER BY juz",
-                       map: Self.mapAyah).map { JuzInfo(id: $0.juz, start: $0) }) ?? []
+        cached(\.cachedJuz) {
+            (try? db.query("SELECT \(Self.ayahColumns) FROM ayah WHERE id IN (SELECT MIN(id) FROM ayah GROUP BY juz) ORDER BY juz",
+                           map: Self.mapAyah).map { JuzInfo(id: $0.juz, start: $0) }) ?? []
+        }
     }
 
     /// مواضع علامات ۞ كما وردت في النص الرسمي
     func rubMarks() -> [Ayah] {
-        (try? db.query("SELECT \(Self.ayahColumns) FROM ayah WHERE rub_mark=1 ORDER BY id", map: Self.mapAyah)) ?? []
+        cached(\.cachedRub) {
+            (try? db.query("SELECT \(Self.ayahColumns) FROM ayah WHERE rub_mark=1 ORDER BY id", map: Self.mapAyah)) ?? []
+        }
     }
 
     private static func likePattern(_ s: String) -> String {
