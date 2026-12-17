@@ -40,6 +40,7 @@ struct PagesIndexView: View {
                                 .id(e.id)
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel("صفحة \(e.id)، سورة \(e.sura.name) رقم \(e.sura.id)، \(e.sura.revelationName)، الجزء \(e.juz)")
+                                .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("page-row-\(e.id)")
                         }
                     }

@@ -205,7 +205,7 @@ final class QuranUITests: XCTestCase {
         let seg = app.buttons["الصفحات"].firstMatch
         XCTAssertTrue(seg.waitForExistence(timeout: 10))
         seg.tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "page-row-")).firstMatch
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "page-row-")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "صفوف الصفحات ظاهرة")
         let id = row.identifier
         let page = Int(id.replacingOccurrences(of: "page-row-", with: "")) ?? 0
