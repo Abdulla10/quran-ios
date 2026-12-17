@@ -18,6 +18,8 @@ jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 100
+    permissions:
+      contents: write
     env:
       HAS_SIGNING: ${{ secrets.P12_BASE64 != '' }}
     steps:
@@ -64,6 +66,19 @@ jobs:
         with:
           name: Quran-ipa
           path: build/Quran.ipa
+
+      - name: Publish direct download link (release "app")
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="آخر نسخة من تطبيق القرآن الكريم — بُنيت من ${GITHUB_SHA::7}. التثبيت من الكمبيوتر عبر Sideloadly."
+          if gh release view app >/dev/null 2>&1; then
+            gh release edit app --notes "$NOTES" --latest
+          else
+            gh release create app --title "تطبيق القرآن الكريم" --notes "$NOTES" --latest
+          fi
+          gh release upload app build/Quran.ipa --clobber
 
       - name: Upload reports
         if: always()
