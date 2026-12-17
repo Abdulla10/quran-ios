@@ -12,6 +12,16 @@ struct DhikrItem: Identifiable, Hashable, Codable {
     /// فضل الذكر وتخريجه (للأذكار المأثورة المستوردة من ملف موثق)
     var virtue: String? = nil
     var reference: String? = nil
+    /// ما يُقال قبل الآيات (مثل الاستعاذة) كما في الكتاب
+    var prefix: String? = nil
+    /// شرح كلمة من حاشية الكتاب
+    var gloss: String? = nil
+    /// ما يقوله في المساء كما في حاشية الكتاب
+    var eveningNote: String? = nil
+    /// ملاحظة على العدد (مثل: مرة واحدة عند الكسل)
+    var countNote: String? = nil
+    /// رقم الذكر في كتاب حصن المسلم
+    var sourceNo: Int? = nil
 }
 
 struct DhikrCategory: Identifiable, Hashable, Codable {
@@ -62,34 +72,52 @@ enum AdhkarCatalog {
         ]),
     ]
 
-    /// أذكار وأدعية مأثورة من ملف موثق (يُضاف إلى App/Resources/QuranData/adhkar.json بعد مراجعته)
-    static func imported() -> [DhikrCategory] {
+    /// ملف الأذكار المستورد من كتاب حصن المسلم بواسطة tools/adhkar_import.py
+    struct ImportedFile: Decodable {
+        let source: String
+        let corrections: [String]
+        let categories: [DhikrCategory]
+    }
+
+    static let importedFile: ImportedFile? = {
         guard let url = Bundle.main.url(forResource: "adhkar", withExtension: "json", subdirectory: "QuranData"),
-              let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([DhikrCategory].self, from: data)) ?? []
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(ImportedFile.self, from: data)
+    }()
+
+    static func imported() -> [DhikrCategory] { importedFile?.categories ?? [] }
+
+    /// الأقسام كما تظهر: أذكار الصباح والمساء من حصن المسلم كاملة، ثم الأقسام القرآنية الباقية
+    static var all: [DhikrCategory] {
+        let imp = imported()
+        let ids = Set(imp.map(\.id))
+        return imp + quranic.filter { !ids.contains($0.id) }
     }
 }
 
 struct AdhkarListView: View {
     let store: QuranStore
-    private let imported = AdhkarCatalog.imported()
 
     var body: some View {
         List {
-            Section("من القرآن الكريم") {
-                ForEach(AdhkarCatalog.quranic) { c in
-                    NavigationLink(c.title) { DhikrCategoryView(category: c, store: store) }
+            Section {
+                ForEach(AdhkarCatalog.all) { c in
+                    NavigationLink {
+                        DhikrCategoryView(category: c, store: store)
+                    } label: {
+                        HStack {
+                            Text(c.title).foregroundColor(.qText)
+                            Spacer()
+                            Text("\(ArabicNumber.string(c.items.count)) ذكر").font(.caption).foregroundColor(.qSecondary)
+                        }
+                    }
+                    .accessibilityIdentifier("adhkar-\(c.id)")
+                }
+            } footer: {
+                if let f = AdhkarCatalog.importedFile {
+                    Text("المصدر: \(f.source). الآيات تُعرض من نص المصحف الرسمي.")
                 }
             }
-            Section {
-                if imported.isEmpty {
-                    Text("الأذكار والأدعية المأثورة من السنة تُضاف من ملف موثق المصدر (مثل حصن المسلم) بعد مراجعته، ولا تُكتب يدوياً داخل التطبيق.")
-                        .font(.footnote).foregroundColor(.qSecondary)
-                }
-                ForEach(imported) { c in
-                    NavigationLink(c.title) { DhikrCategoryView(category: c, store: store) }
-                }
-            } header: { Text("من السنة النبوية") }
         }
         .navigationTitle("الأذكار والأدعية")
     }
@@ -282,6 +310,9 @@ private struct DhikrPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let p = item.prefix {
+                    Text(p).font(.headline).foregroundColor(.qSecondary)
+                }
                 if let r = item.quran {
                     if r.from == 1, let s = store.sura(r.sura), s.hasBasmala {
                         Text(store.basmala)
@@ -299,15 +330,23 @@ private struct DhikrPage: View {
                 } else if let t = item.text {
                     Text(t).font(.system(size: 22)).lineSpacing(10).foregroundColor(.qText)
                 }
+                if let g = item.gloss {
+                    Text(g).font(.footnote).foregroundColor(.qSecondary)
+                }
+                if let e = item.eveningNote {
+                    Text(e).font(.subheadline).foregroundColor(.qPrimary)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.qPrimary.opacity(0.08)))
+                }
                 if let v = item.virtue {
                     Text(v).font(.body).lineSpacing(6).foregroundColor(.qGoldText)
                 }
                 if let ref = item.reference {
-                    Text(ref).font(.subheadline).foregroundColor(.qGoldText)
+                    Text(ref).font(.caption).foregroundColor(.qSecondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 Divider()
-                Text(TimesWord.text(item.count))
+                Text(TimesWord.text(item.count) + (item.countNote.map { " — \($0)" } ?? ""))
                     .font(.subheadline.weight(.semibold)).foregroundColor(.qSecondary)
                     .frame(maxWidth: .infinity)
             }

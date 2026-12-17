@@ -181,13 +181,13 @@ final class QuranUITests: XCTestCase {
         let tile = app.descendants(matching: .any)["more-sun.and.horizon"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
-        let morning = app.buttons["أذكار الصباح"]
+        let morning = app.buttons["adhkar-morning"]
         XCTAssertTrue(morning.waitForExistence(timeout: 5))
         morning.tap()
         let label = app.staticTexts["dhikr-page-label"]
         XCTAssertTrue(label.waitForExistence(timeout: 5))
         let clean = label.label.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }
-        XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ | ٤")
+        XCTAssertEqual(String(String.UnicodeScalarView(clean)), "١ | ٢٥")
         tapVisibleCounter()   // آية الكرسي مرة واحدة
         expectation(for: NSPredicate(format: "label CONTAINS %@", "٢"), evaluatedWith: label)
         waitForExpectations(timeout: 5)

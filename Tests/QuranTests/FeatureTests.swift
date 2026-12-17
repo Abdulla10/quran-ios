@@ -202,3 +202,28 @@ final class PagesIndexTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(t1), 0.1, "المرة الثانية من الذاكرة")
     }
 }
+
+/// أذكار حصن المسلم داخل التطبيق
+final class AdhkarDataTests: XCTestCase {
+    func testImportedAdhkarLoadAndQuranRangesAreValid() throws {
+        guard case .verified(_, _, let store) = IntegrityEngine.verify() else { return XCTFail("فشل التحقق") }
+        let f = try XCTUnwrap(AdhkarCatalog.importedFile, "ملف الأذكار غير موجود أو تالف")
+        let cats = Dictionary(uniqueKeysWithValues: f.categories.map { ($0.id, $0) })
+        XCTAssertEqual(cats["morning"]?.items.count, 25)
+        XCTAssertEqual(cats["evening"]?.items.count, 23)
+        XCTAssertEqual(f.corrections.count, 3)
+        for c in f.categories {
+            for it in c.items {
+                XCTAssertGreaterThan(it.count, 0)
+                if let r = it.quran {
+                    XCTAssertEqual(store.ayat(sura: r.sura, from: r.from, to: r.to).count, r.to - r.from + 1)
+                } else {
+                    XCTAssertFalse((it.text ?? "").isEmpty)
+                }
+            }
+        }
+        // أذكار الصباح والمساء تأتي من الكتاب بدل القائمة القرآنية المختصرة
+        XCTAssertEqual(AdhkarCatalog.all.first { $0.id == "morning" }?.items.count, 25)
+        XCTAssertEqual(Set(AdhkarCatalog.all.map(\.id)).count, AdhkarCatalog.all.count, "لا تكرار للأقسام")
+    }
+}

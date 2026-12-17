@@ -104,7 +104,7 @@ final class ScreenshotTests: XCTestCase {
         shot("08-المزيد")
         if openTile(app, "more-sun.and.horizon") {
             shot("09-الأذكار")
-            let morning = app.buttons["أذكار الصباح"]
+            let morning = app.buttons["adhkar-morning"]
             if morning.waitForExistence(timeout: 5) { morning.tap(); sleep(3); shot("10-أذكار-الصباح"); back(app) }
             back(app)
         }
