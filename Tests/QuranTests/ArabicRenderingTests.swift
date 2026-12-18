@@ -169,6 +169,7 @@ final class ArabicRenderingTests: XCTestCase {
         XCTAssertFalse(offs.isEmpty)
         // لا تطويل بين اللام والألف (لام ألف)
         XCTAssertTrue(cands("لَا").isEmpty, "لا تطويل بين اللام والألف")
+        XCTAssertTrue(KashidaJustifier.insertionOrder("يَخِرُّونَۤ لِلۡأَذۡقَانِۤ").isEmpty, "لا تطويل في كلمات خط السجدة")
         XCTAssertTrue(cands("ٱلۡأَرۡضِ").allSatisfy { $0.offset != ("ٱلۡ" as NSString).length }, "لا تطويل بين اللام والألف")
     }
 

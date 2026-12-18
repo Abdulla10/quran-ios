@@ -55,7 +55,6 @@ enum KashidaJustifier {
         // لفظ الجلالة (لله) والكلمات التي فيها خط السجدة: بلا تطويل
         for i in 0..<max(0, joiningBases.count - 2)
         where joiningBases[i] == lam && joiningBases[i + 1] == lam && joiningBases[i + 2] == heh { return [] }
-        if cl.contains(where: { $0.base == sajdaOverline }) { return [] }
         var res: [Candidate] = []
         for i in 0..<max(0, cl.count - 1) {
             let a = cl[i].base, b = cl[i + 1].base
@@ -105,6 +104,11 @@ enum KashidaJustifier {
         var off = 0
         for word in text.split(separator: " ", omittingEmptySubsequences: false) {
             let cl = clusters(word.unicodeScalars, startOffset: off)
+            // كلمة فيها علامة خط السجدة (U+06E4 حركة فوق الحرف): بلا تطويل حتى لا ينقطع الخط
+            if word.unicodeScalars.contains(where: { $0.value == sajdaOverline }) {
+                off += word.utf16.count + 1
+                continue
+            }
             var safe: [Candidate] = []
             for c in candidates(cl) where safe.count < 2 {
                 if isSafe(word: word, localOffset: c.offset - off) { safe.append(c) }
