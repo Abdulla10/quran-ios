@@ -138,5 +138,13 @@ final class ScreenshotTests: XCTestCase {
         shot("18-الوضع-الأفقي")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
+
+        // صفحات المراجعة البصرية لمحاذاة التطويل (من صور صاحب المشروع)
+        for (pg, theme) in [(293, "light"), (296, "light"), (299, "dark"), (604, "light")] {
+            app.terminate()
+            app = launch(["-lastPage", "\(pg)", "-theme", theme, "-readerMode", "mushaf"])
+            sleep(2)
+            shot("19-صفحة-\(pg)")
+        }
     }
 }

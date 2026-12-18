@@ -97,20 +97,72 @@ final class ArabicRenderingTests: XCTestCase {
         XCTAssertTrue(problems.isEmpty, "\(problems.count) مشكلة: \(problems.prefix(30))")
     }
 
-    /// لا تباعد مبالغ فيه بين الكلمات
-    func testWordSpacingIsBounded() {
-        let size = MushafPageView.pageSize(in: CGSize(width: 393, height: 660), inSpread: false).size
-        for p in 3...604 {
-            let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
-            for ll in L.lines where ll.line.kind == .text {
-                let t = MushafPageLayout.trimmed(ll.line.text)
-                let natural = MushafPageLayout.width(MushafPageLayout.line(t, size: ll.fontSize))
-                let spaces = CGFloat(t.filter { $0 == " " }.count)
-                guard spaces > 0 else { continue }
-                let perGap = (ll.width - natural) / spaces
-                XCTAssertLessThanOrEqual(perGap, MushafMetrics.maxExtraGapEm * ll.fontSize + 0.5, "ص\(p) س\(ll.line.line)")
+    /// محاذاة التطويل: لا يتغير حرف، وفراغات معتدلة، وكل الأسطر بعرض كامل تقريباً، على كل الأجهزة
+    func testKashidaJustificationPreservesTextAndFillsLines() {
+        var problems: [String] = []
+        for (name, container, spread) in Self.devices {
+            let size = MushafPageView.pageSize(in: container, inSpread: spread).size
+            var total = 0, notFull = 0, maxGapEm: CGFloat = 0
+            for p in 3...604 {
+                let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
+                for ll in L.lines where ll.line.kind == .text {
+                    total += 1
+                    let official = MushafPageLayout.trimmed(ll.line.text)
+                    // ١) إزالة التطويل تعيد السطر الرسمي حرفياً
+                    let stripped = String(String.UnicodeScalarView(ll.displayText.unicodeScalars.filter { $0 != KashidaJustifier.tatweel }))
+                    if stripped != official { problems.append("\(name) ص\(p) س\(ll.line.line): نص العرض يختلف عن الرسمي") }
+                    // ٣) لا تطويل في لفظ الجلالة ولا بين لام وألف ولا ملاصق لفراغ
+                    let d = ll.displayText
+                    if d.contains("ـ ") { problems.append("\(name) ص\(p) س\(ll.line.line): تطويل قبل فراغ") }
+                    if d.hasPrefix("ـ") || d.hasSuffix("ـ") || d.contains(" ـ") { problems.append("\(name) ص\(p) س\(ll.line.line): تطويل في طرف كلمة") }
+                    for w in official.split(separator: " ") where w.unicodeScalars.contains(where: { $0.value == 0x06E4 }) {
+                        if d.split(separator: " ").contains(where: { $0.contains("ـ") && String(String.UnicodeScalarView($0.unicodeScalars.filter { $0 != KashidaJustifier.tatweel })) == w }) {
+                            problems.append("\(name) ص\(p): تطويل في كلمة فيها خط السجدة")
+                        }
+                    }
+                    // ٤) الفراغ بين الكلمات معتدل
+                    let spaces = CGFloat(official.filter { $0 == " " }.count)
+                    if spaces > 0 {
+                        let unjustified = MushafPageLayout.width(MushafPageLayout.line(ll.displayText, size: ll.fontSize))
+                        let gap = (ll.width - unjustified) / spaces / ll.fontSize
+                        maxGapEm = max(maxGapEm, gap)
+                        if gap > 0.62 { problems.append("\(name) ص\(p) س\(ll.line.line): فراغ \(gap)em") }
+                    }
+                    if ll.width < ll.rowRect.width - 1 { notFull += 1 }
+                    // ٥) حد التطويل في الكلمة الواحدة
+                    for w in d.split(separator: " ") where w.filter({ $0 == "ـ" }).count > 6 {
+                        problems.append("\(name) ص\(p) س\(ll.line.line): تطويل زائد في كلمة")
+                    }
+                }
+            }
+            // الأسطر غير الممتلئة هي الأسطر القصيرة جداً فقط (آخر المصحف)
+            XCTAssertLessThanOrEqual(notFull, 30, "\(name): \(notFull) سطر غير ممتلئ من \(total)")
+            XCTAssertLessThanOrEqual(maxGapEm, 0.62, "\(name): أقصى فراغ \(maxGapEm)em")
+        }
+        XCTAssertTrue(problems.isEmpty, "\(problems.count) مشكلة: \(problems.prefix(20))")
+    }
+
+    /// وحدات محرك التطويل: لا تطويل في لفظ الجلالة، ولا بين اللام والألف، ولا بعد حرف لا يتصل بما بعده
+    func testKashidaCandidateRules() {
+        func cands(_ w: String) -> [KashidaJustifier.Candidate] {
+            KashidaJustifier.candidates(KashidaJustifier.clusters(Substring(w).unicodeScalars, startOffset: 0))
+        }
+        XCTAssertTrue(cands("ٱللَّهِ").isEmpty, "لفظ الجلالة")
+        XCTAssertTrue(cands("لِلَّهِ").isEmpty, "لفظ الجلالة")
+        XCTAssertTrue(cands("دَارُ").isEmpty, "حروف لا تتصل بما بعدها")
+        let sala = "ٱلصَّلَوٰةَ"
+        let offs = cands(sala).map(\.offset)
+        let ns = sala as NSString
+        for o in offs {
+            // الموضع بعد حرف أساس وكل حركاته، وليس قبل حركة
+            if o < ns.length, let u = Unicode.Scalar(ns.character(at: o)) {
+                XCTAssertNotEqual(u.properties.generalCategory, .nonspacingMark, "التطويل لا يفصل الحركة عن حرفها")
             }
         }
+        XCTAssertFalse(offs.isEmpty)
+        // لا تطويل بين اللام والألف (لام ألف)
+        XCTAssertTrue(cands("لَا").isEmpty, "لا تطويل بين اللام والألف")
+        XCTAssertTrue(cands("ٱلۡأَرۡضِ").allSatisfy { $0.offset != ("ٱلۡ" as NSString).length }, "لا تطويل بين اللام والألف")
     }
 
     /// كل آية في الصفحة يمكن لمسها وتظليلها

@@ -12,6 +12,13 @@ struct QuranApp: App {
         tab.configureWithOpaqueBackground()
         tab.backgroundColor = Palette.card
         tab.shadowColor = Palette.frame.withAlphaComponent(0.35)
+        // أيقونات التبويبات غير المحددة بتباين أوضح (بدل الرمادي الباهت الافتراضي)
+        for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
+            item.normal.iconColor = Palette.secondaryText
+            item.normal.titleTextAttributes = [.foregroundColor: Palette.secondaryText]
+            item.selected.iconColor = Palette.primary
+            item.selected.titleTextAttributes = [.foregroundColor: Palette.primary]
+        }
         UITabBar.appearance().standardAppearance = tab
         UITabBar.appearance().scrollEdgeAppearance = tab
     }

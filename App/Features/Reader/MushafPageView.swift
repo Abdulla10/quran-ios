@@ -28,7 +28,7 @@ struct MushafPageView: View {
     private var footer: PageFooter {
         let first = store.lines(page: page).first { $0.kind == .text }?.firstAyahID.flatMap { store.ayah(id: $0) }
         return PageFooter(juz: first.map { "الجزء \(ArabicNumber.string($0.juz))" } ?? "",
-                          suraName: first.flatMap { store.sura($0.sura)?.name } ?? "",
+                          suraName: store.suras(onPage: page).map(\.name).joined(separator: " · "),
                           pageNumber: ArabicNumber.string(page))
     }
 

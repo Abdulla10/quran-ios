@@ -25,6 +25,12 @@ struct ReaderView: View {
         return s
     }
 
+    /// عنوان الصفحة: اسم السورة، أو اسمي السورتين إذا اشتركتا في الصفحة
+    private var pageTitle: String {
+        let names = store.suras(onPage: app.readerPage).map(\.name)
+        return names.isEmpty ? "المصحف" : names.joined(separator: " · ")
+    }
+
     private var currentSuraForPage: SuraInfo? {
         store.lines(page: app.readerPage).first { $0.kind == .text }?.firstAyahID
             .flatMap { store.ayah(id: $0) }.flatMap { store.sura($0.sura) }
@@ -39,7 +45,7 @@ struct ReaderView: View {
                 }
             }
             .background(Color.qBackground.ignoresSafeArea())
-            .navigationTitle(currentSuraForPage?.name ?? "المصحف")
+            .navigationTitle(pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(fullScreen ? .hidden : .visible, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
@@ -170,7 +176,7 @@ struct ReaderView: View {
                     .accessibilityLabel("ملء الشاشة")
             }
             Spacer()
-            Text(currentSuraForPage?.name ?? "").font(.headline).foregroundColor(.qPrimary)
+            Text(pageTitle).font(.headline).foregroundColor(.qPrimary)
             Spacer()
             Button { modeRaw = (mode == .mushaf ? ReaderMode.text : .mushaf).rawValue } label: {
                 Image(systemName: mode == .mushaf ? "text.alignright" : "book").frame(width: 44, height: 44).contentShape(Rectangle())

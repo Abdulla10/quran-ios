@@ -25,6 +25,13 @@ final class QuranStore {
         return v
     }
 
+    /// السور الظاهرة في الصفحة بالترتيب (صفحة مشتركة بين سورتين تعيد الاثنتين)
+    func suras(onPage page: Int) -> [SuraInfo] {
+        var seen: [Int] = []
+        for l in lines(page: page) where l.kind != .basmala && !seen.contains(l.sura) { seen.append(l.sura) }
+        return seen.compactMap { sura($0) }
+    }
+
     /// أول آية في كل صفحة (٦٠٤ صفوف) باستعلام واحد
     func pageStarts() -> [Ayah] {
         cached(\.cachedPageStarts) {

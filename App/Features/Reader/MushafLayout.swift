@@ -28,6 +28,10 @@ struct LaidOutLine {
     let rowRect: CGRect
     let segments: [AyahSegment]
     let fontSize: CGFloat
+    /// نص العرض الفعلي (السطر الرسمي مع حروف التطويل فقط)
+    var displayText: String = ""
+    /// عدد حروف التطويل المضافة للمحاذاة
+    var kashidaCount: Int = 0
 
     /// حدود الحبر الفعلي للسطر (للاختبارات: لا قص ولا تداخل)
     var inkRect: CGRect {
@@ -81,7 +85,7 @@ struct MushafPageLayout {
         let compact = size.width < 500
         let outer = max(6, size.width * (compact ? 0.018 : 0.03))
         let footerH = min(44, max(26, size.height * 0.045))
-        let pad = max(6, size.width * (compact ? 0.022 : 0.035))
+        let pad = max(8, size.width * (compact ? 0.03 : 0.04))   // هامش داخلي أوسع قليلاً بين النص والإطار
         var frame = CGRect(x: outer, y: outer, width: size.width - outer * 2, height: size.height - outer - footerH)
         var text = frame.insetBy(dx: pad, dy: pad * 0.8)
 
@@ -142,21 +146,23 @@ struct MushafPageLayout {
                 out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
                                        rowRect: row, segments: [], fontSize: fs))
             case .text:
-                let base = line(t, size: fs)
-                let natural = width(base)
-                let spaces = t.filter { $0 == " " }.count
-                let extra = row.width - natural
-                var drawn = base
-                var w = natural
-                if !isOpening, spaces > 0, extra > 0.5, natural >= row.width * 0.45 {
-                    let target = natural + min(extra, CGFloat(spaces) * M.maxExtraGapEm * fs)
-                    if let j = CTLineCreateJustifiedLine(base, 1.0, Double(target)) {
-                        drawn = j
-                        w = width(j)
-                    }
+                if isOpening {
+                    let l = line(t, size: fs)
+                    let w = width(l)
+                    out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
+                                           rowRect: row, segments: segs, fontSize: fs, displayText: t))
+                    break
                 }
-                out.append(LaidOutLine(line: ln, ctLine: drawn, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
-                                       rowRect: row, segments: segs, fontSize: fs))
+                let r = KashidaJustifier.justify(t, fontSize: fs, target: row.width,
+                                                 makeLine: { line($0, size: fs) }, widthOf: { width($0) })
+                let mapped = segs.map { s -> AyahSegment in
+                    let a = KashidaJustifier.map(s.range.location, inserts: r.inserts)
+                    let b = KashidaJustifier.map(NSMaxRange(s.range), inserts: r.inserts)
+                    return AyahSegment(ayahID: s.ayahID, range: NSRange(location: a, length: b - a))
+                }
+                out.append(LaidOutLine(line: ln, ctLine: r.line, origin: CGPoint(x: row.midX - r.width / 2, y: baseline), width: r.width,
+                                       rowRect: row, segments: mapped, fontSize: fs, displayText: r.display,
+                                       kashidaCount: r.inserts.values.reduce(0, +)))
             }
         }
 
