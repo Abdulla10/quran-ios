@@ -68,16 +68,49 @@ enum KashidaJustifier {
         return res.sorted { $0.priority != $1.priority ? $0.priority < $1.priority : $0.offset < $1.offset }
     }
 
-    /// ترتيب الإدراج: أفضل موضع في كل كلمة أولاً (بالأولوية)، ثم الموضع الثاني في الكلمات الطويلة، حتى ٣ مرات للموضع
+    // MARK: سلامة الموضع: التطويل لا يجوز أن يرفع الحبر أو يخفضه (بعض الحروف تتغير صورتها أو تنتقل حركاتها)
+
+    private static let safetyLock = NSLock()
+    private static var safetyCache: [String: Bool] = [:]
+    private static let measureSize: CGFloat = 100
+
+    private static func inkBounds(_ s: String) -> (top: CGFloat, bottom: CGFloat) {
+        let para = NSMutableParagraphStyle()
+        para.baseWritingDirection = .rightToLeft
+        let a = NSAttributedString(string: s, attributes: [.font: QuranFont.ui(measureSize), .paragraphStyle: para])
+        let b = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(a), .useGlyphPathBounds)
+        return (b.maxY, b.minY)
+    }
+
+    /// هل إدراج تطويل في هذا الموضع من الكلمة يُبقي حبرها ضمن حدوده الأصلية؟ (مقيس فعلياً بالخط، ومحفوظ)
+    static func isSafe(word: Substring, localOffset: Int) -> Bool {
+        let key = "\(word)#\(localOffset)"
+        safetyLock.lock()
+        if let v = safetyCache[key] { safetyLock.unlock(); return v }
+        safetyLock.unlock()
+        let w = String(word)
+        let ns = w as NSString
+        let with = ns.substring(to: localOffset) + String(tatweel) + ns.substring(from: localOffset)
+        let a = inkBounds(w), b = inkBounds(with)
+        let tol = 0.02 * measureSize
+        let ok = b.top <= a.top + tol && b.bottom >= a.bottom - tol
+        safetyLock.lock(); safetyCache[key] = ok; safetyLock.unlock()
+        return ok
+    }
+
+    /// ترتيب الإدراج: أفضل موضع آمن في كل كلمة أولاً (بالأولوية)، ثم الموضع الثاني في الكلمات الطويلة، حتى ٣ مرات للموضع
     static func insertionOrder(_ text: String) -> [Int] {
         var firsts: [Candidate] = []
         var seconds: [Candidate] = []
         var off = 0
         for word in text.split(separator: " ", omittingEmptySubsequences: false) {
             let cl = clusters(word.unicodeScalars, startOffset: off)
-            let c = candidates(cl)
-            if let f = c.first { firsts.append(f) }
-            if c.count > 1, cl.count >= 5 { seconds.append(Candidate(priority: c[1].priority + 3, offset: c[1].offset)) }
+            var safe: [Candidate] = []
+            for c in candidates(cl) where safe.count < 2 {
+                if isSafe(word: word, localOffset: c.offset - off) { safe.append(c) }
+            }
+            if let f = safe.first { firsts.append(f) }
+            if safe.count > 1, cl.count >= 5 { seconds.append(Candidate(priority: safe[1].priority + 3, offset: safe[1].offset)) }
             off += word.utf16.count + 1
         }
         let sort: (Candidate, Candidate) -> Bool = { $0.priority != $1.priority ? $0.priority < $1.priority : $0.offset < $1.offset }
@@ -88,6 +121,24 @@ enum KashidaJustifier {
             for _ in 0..<3 { seq += pool.map(\.offset) }
         }
         return seq
+    }
+
+    /// إزالة حروف التطويل المضافة فقط (في مواضعها) لاستعادة السطر الرسمي؛ nil إذا لم يكن المضاف تطويلاً
+    static func strip(_ display: String, inserts: [Int: Int]) -> String? {
+        var out = String.UnicodeScalarView()
+        var off = 0
+        var skip = 0
+        for s in display.unicodeScalars {
+            if skip > 0 {
+                guard s == tatweel else { return nil }
+                skip -= 1
+                continue
+            }
+            out.append(s)
+            off += s.utf16.count
+            if let n = inserts[off] { skip = n }
+        }
+        return skip == 0 ? String(out) : nil
     }
 
     /// نص العرض بعد إدراج التطويل

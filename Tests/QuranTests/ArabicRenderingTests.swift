@@ -109,17 +109,23 @@ final class ArabicRenderingTests: XCTestCase {
                     total += 1
                     let official = MushafPageLayout.trimmed(ll.line.text)
                     // ١) إزالة التطويل تعيد السطر الرسمي حرفياً
-                    let stripped = String(String.UnicodeScalarView(ll.displayText.unicodeScalars.filter { $0 != KashidaJustifier.tatweel }))
-                    if stripped != official { problems.append("\(name) ص\(p) س\(ll.line.line): نص العرض يختلف عن الرسمي") }
+                    let stripped = KashidaJustifier.strip(ll.displayText, inserts: ll.kashidaInserts)
+                    if stripped.map({ Array($0.unicodeScalars) }) != Array(official.unicodeScalars) { problems.append("\(name) ص\(p) س\(ll.line.line): نص العرض يختلف عن الرسمي") }
                     // ٣) لا تطويل في لفظ الجلالة ولا بين لام وألف ولا ملاصق لفراغ
                     let d = ll.displayText
-                    if d.contains("ـ ") { problems.append("\(name) ص\(p) س\(ll.line.line): تطويل قبل فراغ") }
-                    if d.hasPrefix("ـ") || d.hasSuffix("ـ") || d.contains(" ـ") { problems.append("\(name) ص\(p) س\(ll.line.line): تطويل في طرف كلمة") }
-                    for w in official.split(separator: " ") where w.unicodeScalars.contains(where: { $0.value == 0x06E4 }) {
-                        if d.split(separator: " ").contains(where: { $0.contains("ـ") && String(String.UnicodeScalarView($0.unicodeScalars.filter { $0 != KashidaJustifier.tatweel })) == w }) {
-                            problems.append("\(name) ص\(p): تطويل في كلمة فيها خط السجدة")
+                    // المضاف دائماً داخل الكلمة: لا يسبق فراغاً ولا يليه
+                    for (o, n) in ll.kashidaInserts where n > 0 {
+                        let ns = official as NSString
+                        if o <= 0 || o >= ns.length || ns.character(at: o) == 0x20 || ns.character(at: o - 1) == 0x20 {
+                            problems.append("\(name) ص\(p) س\(ll.line.line): تطويل في طرف كلمة")
                         }
                     }
+                    let ow = official.split(separator: " "), dw = d.split(separator: " ")
+                    if ow.count == dw.count {
+                        for (o, x) in zip(ow, dw) where o.unicodeScalars.contains(where: { $0.value == 0x06E4 }) && x.count != o.count {
+                            problems.append("\(name) ص\(p): تطويل في كلمة فيها خط السجدة")
+                        }
+                    } else { problems.append("\(name) ص\(p) س\(ll.line.line): عدد الكلمات تغيّر") }
                     // ٤) الفراغ بين الكلمات معتدل
                     let spaces = CGFloat(official.filter { $0 == " " }.count)
                     if spaces > 0 {
@@ -130,7 +136,8 @@ final class ArabicRenderingTests: XCTestCase {
                     }
                     if ll.width < ll.rowRect.width - 1 { notFull += 1 }
                     // ٥) حد التطويل في الكلمة الواحدة
-                    for w in d.split(separator: " ") where w.filter({ $0 == "ـ" }).count > 6 {
+                    for (o, x) in zip(official.split(separator: " "), d.split(separator: " "))
+                    where x.unicodeScalars.count - o.unicodeScalars.count > 6 {
                         problems.append("\(name) ص\(p) س\(ll.line.line): تطويل زائد في كلمة")
                     }
                 }

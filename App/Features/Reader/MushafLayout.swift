@@ -32,6 +32,8 @@ struct LaidOutLine {
     var displayText: String = ""
     /// عدد حروف التطويل المضافة للمحاذاة
     var kashidaCount: Int = 0
+    /// مواضع التطويل المضاف في النص الرسمي (UTF-16) وعدده
+    var kashidaInserts: [Int: Int] = [:]
 
     /// حدود الحبر الفعلي للسطر (للاختبارات: لا قص ولا تداخل)
     var inkRect: CGRect {
@@ -162,7 +164,7 @@ struct MushafPageLayout {
                 }
                 out.append(LaidOutLine(line: ln, ctLine: r.line, origin: CGPoint(x: row.midX - r.width / 2, y: baseline), width: r.width,
                                        rowRect: row, segments: mapped, fontSize: fs, displayText: r.display,
-                                       kashidaCount: r.inserts.values.reduce(0, +)))
+                                       kashidaCount: r.inserts.values.reduce(0, +), kashidaInserts: r.inserts))
             }
         }
 
