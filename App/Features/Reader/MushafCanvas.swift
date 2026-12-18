@@ -5,6 +5,8 @@ import UIKit
 /// يرسم صفحة المصحف كاملة في لوحة واحدة عبر CoreText (لا قص للحركات عند حدود الأسطر)،
 /// مع الإطار الزخرفي وعناوين السور والتذييل وتظليل الآيات. النص يُرسم كما هو دون أي تعديل.
 final class MushafCanvasView: UIView {
+    /// سماكة الحد الإضافي ليلاً نسبةً لحجم الخط (صغيرة حتى لا تتلاصق الحروف والحركات)
+    static let nightStrokeEm: CGFloat = 0.022
     var layout: MushafPageLayout? { didSet { rebuildAccessibility(); setNeedsDisplay() } }
     var footer: PageFooter? { didSet { setNeedsDisplay() } }
     var highlighted: Set<Int> = [] { didSet { if oldValue != highlighted { setNeedsDisplay() } } }
@@ -54,14 +56,23 @@ final class MushafCanvasView: UIView {
 
         ctx.textMatrix = .identity
         ctx.setFillColor(textColor.cgColor)
+        // ليلاً: الحروف الرفيعة تبهت على الخلفية الداكنة، فنضيف حداً رفيعاً بلون النص نفسه يثخّن الخط قليلاً
+        let night = tc.userInterfaceStyle == .dark
+        if night {
+            ctx.setTextDrawingMode(.fillStroke)
+            ctx.setStrokeColor(textColor.cgColor)
+            ctx.setLineJoin(.round)
+        }
         for ll in L.lines {
             ctx.saveGState()
+            if night { ctx.setLineWidth(max(0.4, ll.fontSize * Self.nightStrokeEm)) }
             ctx.translateBy(x: ll.origin.x, y: ll.origin.y)
             ctx.scaleBy(x: 1, y: -1)
             ctx.textPosition = .zero
             CTLineDraw(ll.ctLine, ctx)
             ctx.restoreGState()
         }
+        ctx.setTextDrawingMode(.fill)
 
         if let footer { drawFooter(ctx, L.footerRect, footer, gold) }
     }

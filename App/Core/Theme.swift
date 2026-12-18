@@ -7,12 +7,13 @@ enum Palette {
     static let ivory = UIColor(hex: 0xF8F5E9)
     static let night = UIColor(hex: 0x0B1210)
 
-    // الوضع الليلي: خلفية خضراء داكنة جداً (لا سواد خالص) ونص عاجي دافئ بتباين مريح (~13:1)
+    // الوضع الليلي: خلفية خضراء داكنة جداً (لا سواد خالص) ونص عاجي فاتح بتباين عالٍ
     static let background = UIColor { $0.userInterfaceStyle == .dark ? Palette.night : UIColor(hex: 0xF2EDDC) }
-    static let pageSurface = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x101B17) : Palette.ivory }
+    static let pageSurface = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x0C1512) : Palette.ivory }
     static let card = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x16231F) : UIColor(hex: 0xFFFDF7) }
-    static let text = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEDE7D4) : UIColor(hex: 0x10201A) }
-    static let quranText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEAE3CC) : UIColor(hex: 0x0E1A15) }
+    static let text = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xF3EEDF) : UIColor(hex: 0x10201A) }
+    /// نص المصحف ليلاً: عاجي فاتح جداً (تباين ~١٦:١ مع خلفية الصفحة)
+    static let quranText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xFBF7EC) : UIColor(hex: 0x0E1A15) }
     static let secondaryText = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xA7B4AD) : UIColor(hex: 0x4E6057) }
     static let primary = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x3DB48D) : Palette.emerald }
     /// لون الإطارات والزخارف: ذهبي أهدأ ليلاً حتى لا يزاحم النص

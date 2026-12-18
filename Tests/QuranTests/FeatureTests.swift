@@ -227,3 +227,21 @@ final class AdhkarDataTests: XCTestCase {
         XCTAssertEqual(Set(AdhkarCatalog.all.map(\.id)).count, AdhkarCatalog.all.count, "لا تكرار للأقسام")
     }
 }
+
+/// وضوح نص المصحف في الوضعين
+final class ContrastTests: XCTestCase {
+    private func lum(_ c: UIColor) -> CGFloat {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        c.getRed(&r, green: &g, blue: &b, alpha: &a)
+        func f(_ x: CGFloat) -> CGFloat { x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+    }
+    func testQuranTextContrastOnPage() {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let tc = UITraitCollection(userInterfaceStyle: style)
+            let t = lum(Palette.quranText.resolvedColor(with: tc)), s = lum(Palette.pageSurface.resolvedColor(with: tc))
+            let ratio = (max(t, s) + 0.05) / (min(t, s) + 0.05)
+            XCTAssertGreaterThanOrEqual(ratio, 15, "تباين نص المصحف \(style == .dark ? "ليلاً" : "نهاراً"): \(ratio)")
+        }
+    }
+}
