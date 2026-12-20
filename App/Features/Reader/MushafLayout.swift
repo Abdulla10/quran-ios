@@ -19,6 +19,20 @@ enum MushafMetrics {
     static let pageAspect: CGFloat = 0.68
 }
 
+/// مقاييس خطوط الصفحات (QCF4) مقيسة على كل أسطر المصحف (tools/qcf4_import.py وفحص الحبر نقطةً نقطة):
+/// - أعلى حبر فوق خط الأساس 1.576em وأدناه 1.008em.
+/// - الأسطر في المطبوع متداخلة رأسياً دون تلامس: عند تباعد 1.85em لا يلمس حرفٌ حرفاً في أي صفحة، فنستخدم 1.9em.
+/// - أطول سطر في الصفحة بوسيط 16.6em و٩٥٪ من الصفحات ≤ 17.07em: العرض المرجعي 17.0em يوحّد الحجم لمعظم الصفحات.
+enum PageFontMetrics {
+    static let inkTopEm: CGFloat = 1.58
+    static let inkBottomEm: CGFloat = 1.01
+    static let pitchEm: CGFloat = 1.9
+    static let referenceWidthEm: CGFloat = 17.0
+    static let openingPitchEm: CGFloat = 2.1
+    /// سطر أقصر من هذه النسبة من عرض الصفحة يُعرض في الوسط كما في المطبوع (آخر السور القصيرة)
+    static let shortLineRatio: CGFloat = 0.93
+}
+
 struct LaidOutLine {
     let line: PageLine
     let ctLine: CTLine
@@ -28,12 +42,12 @@ struct LaidOutLine {
     let rowRect: CGRect
     let segments: [AyahSegment]
     let fontSize: CGFloat
-    /// نص العرض الفعلي (السطر الرسمي مع حروف التطويل فقط)
+    /// ما يُرسم فعلاً: السطر الرسمي نفسه، أو رموز كلماته في خط الصفحة
     var displayText: String = ""
-    /// عدد حروف التطويل المضافة للمحاذاة
-    var kashidaCount: Int = 0
-    /// مواضع التطويل المضاف في النص الرسمي (UTF-16) وعدده
-    var kashidaInserts: [Int: Int] = [:]
+    /// مرسوم بخط الصفحة الرسمي (QCF4)؟
+    var usesPageFont: Bool = false
+    /// عدد الكلمات والعلامات المرسومة (لخط الصفحة)
+    var glyphCount: Int = 0
 
     /// حدود الحبر الفعلي للسطر (للاختبارات: لا قص ولا تداخل)
     var inkRect: CGRect {
@@ -70,6 +84,32 @@ struct MushafPageLayout {
         return CTLineCreateWithAttributedString(a)
     }
 
+    /// سطر بخط الصفحة: رموز الكلمات بينها مسافة، باتجاه من اليمين إلى اليسار مفروض بخاصية الاتجاه
+    /// (رموز الخط في المنطقة الخاصة من يونيكود اتجاهها الافتراضي يسار-يمين). لا يُضاف أي حرف للنص.
+    static func pageFontLine(_ glyphs: [Character], font: CTFont) -> CTLine {
+        let text = glyphs.map(String.init).joined(separator: " ")
+        let dir = [NSNumber(value: NSWritingDirection.rightToLeft.rawValue | NSWritingDirectionFormatType.override.rawValue)]
+        let a = NSAttributedString(string: text, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+            .writingDirection: dir,
+        ])
+        return CTLineCreateWithAttributedString(a)
+    }
+
+    /// مقاطع الآيات في سطر خط الصفحة: الرمز رقم i يبدأ عند الموضع 2i (رمز ثم مسافة)
+    static func pageFontSegments(_ l: PageFonts.Line) -> [AyahSegment] {
+        var out: [AyahSegment] = []
+        var i = 0
+        for r in l.runs {
+            let start = i * 2
+            let end = (i + r.count) * 2 - 1
+            out.append(AyahSegment(ayahID: r.ayahID, range: NSRange(location: start, length: end - start)))
+            i += r.count
+        }
+        return out
+    }
+
     static func width(_ l: CTLine) -> CGFloat {
         CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil))
     }
@@ -81,17 +121,134 @@ struct MushafPageLayout {
         return t
     }
 
-    static func make(page: Int, lines: [PageLine], size: CGSize) -> MushafPageLayout {
-        let M = MushafMetrics.self
-        let isOpening = page <= 2
+    static func make(page: Int, lines: [PageLine], size: CGSize, pageFonts: PageFonts? = .shared) -> MushafPageLayout {
+        // خط الصفحة الرسمي إن توفر وسلم، وإلا الخط القرآني الرسمي بفراغات معتدلة
+        if let pf = pageFonts, let qp = pf.page(page),
+           lines.filter({ $0.kind == .text }).allSatisfy({ qp.lines[$0.line] != nil }),
+           pf.font(for: page, size: 100) != nil {
+            return makeWithPageFont(page: page, lines: lines, size: size, pf: pf, qp: qp)
+        }
+        return makeWithUnicodeFont(page: page, lines: lines, size: size)
+    }
+
+    /// إطار الصفحة ومساحة النص (مشترك بين الطريقتين)
+    private static func frames(_ size: CGSize) -> (frame: CGRect, text: CGRect, pad: CGFloat, footerH: CGFloat) {
         let compact = size.width < 500
         let outer = max(6, size.width * (compact ? 0.018 : 0.03))
         let footerH = min(44, max(26, size.height * 0.045))
-        let pad = max(8, size.width * (compact ? 0.03 : 0.04))   // هامش داخلي أوسع قليلاً بين النص والإطار
-        var frame = CGRect(x: outer, y: outer, width: size.width - outer * 2, height: size.height - outer - footerH)
-        var text = frame.insetBy(dx: pad, dy: pad * 0.8)
+        let pad = max(8, size.width * (compact ? 0.03 : 0.04))
+        let frame = CGRect(x: outer, y: outer, width: size.width - outer * 2, height: size.height - outer - footerH)
+        return (frame, frame.insetBy(dx: pad, dy: pad * 0.8), pad, footerH)
+    }
 
-        // حجم الخط الموحّد لهذا المقاس
+    private static func segments(_ ln: PageLine, length: Int) -> [AyahSegment] {
+        QuranStore.segments(for: ln).compactMap { s -> AyahSegment? in
+            let end = min(NSMaxRange(s.range), length)
+            return end > s.range.location ? AyahSegment(ayahID: s.ayahID, range: NSRange(location: s.range.location, length: end - s.range.location)) : nil
+        }
+    }
+
+    /// رأس السورة والبسملة بالخط القرآني الرسمي داخل صف معيّن
+    private static func ornamentLine(_ ln: PageLine, row: CGRect, fs: CGFloat) -> LaidOutLine {
+        let M = MushafMetrics.self
+        let t = trimmed(ln.text)
+        if ln.kind == .header {
+            var hs = fs * 0.8
+            var l = line(t, size: hs)
+            if width(l) > row.width * 0.62 { hs *= row.width * 0.62 / width(l); l = line(t, size: hs) }
+            let w = width(l)
+            let y = row.midY + (1.172 - 0.586) / 2 * hs
+            return LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: y), width: w,
+                               rowRect: row, segments: [], fontSize: hs, displayText: t)
+        }
+        var bs = fs
+        var l = line(t, size: bs)
+        if width(l) > row.width * 0.6 { bs *= row.width * 0.6 / width(l); l = line(t, size: bs) }
+        let w = width(l)
+        let baseline = row.minY + (row.height - (M.inkAboveEm + M.inkBelowEm) * bs) / 2 + M.inkAboveEm * bs
+        return LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
+                           rowRect: row, segments: [], fontSize: bs, displayText: t)
+    }
+
+    // MARK: خط الصفحة الرسمي (QCF4)
+
+    private static func makeWithPageFont(page: Int, lines: [PageLine], size: CGSize, pf: PageFonts, qp: PageFonts.Page) -> MushafPageLayout {
+        let P = PageFontMetrics.self
+        let isOpening = page <= 2
+        var (frame, text, pad, footerH) = frames(size)
+        // عرض أطول سطر في الصفحة بوحدة em (يُقاس بالخط نفسه)
+        let refFont = pf.font(for: page, size: 100)!
+        let textLines = lines.filter { $0.kind == .text }
+        let natural: [Int: CGFloat] = Dictionary(uniqueKeysWithValues: textLines.map {
+            ($0.line, width(pageFontLine(qp.lines[$0.line]!.glyphs, font: refFont)) / 100)
+        })
+        let pageMaxEm = natural.values.max() ?? P.referenceWidthEm
+
+        var fs: CGFloat
+        var pitch: CGFloat
+        var firstBaseline: CGFloat
+        var blockW: CGFloat
+        if isOpening {
+            let n = CGFloat(lines.count)
+            blockW = text.width * 0.80
+            let normal = min(text.width / P.referenceWidthEm, text.height / (14 * P.pitchEm + P.inkTopEm + P.inkBottomEm))
+            fs = min(blockW / pageMaxEm, text.height * 0.9 / ((n - 1) * P.openingPitchEm + P.inkTopEm + P.inkBottomEm), normal * 1.08)
+            pitch = fs * P.openingPitchEm
+            let blockH = (n - 1) * pitch + (P.inkTopEm + P.inkBottomEm) * fs
+            firstBaseline = text.midY - blockH / 2 + P.inkTopEm * fs
+        } else {
+            // حجم موحّد: ١٥ سطراً بتباعد ثابت تتسع للحبر كاملاً، وعرض مرجعي واحد لكل الصفحات
+            fs = min(text.width / max(pageMaxEm, P.referenceWidthEm), text.height / (14 * P.pitchEm + P.inkTopEm + P.inkBottomEm))
+            pitch = fs * P.pitchEm
+            let blockH = 14 * pitch + (P.inkTopEm + P.inkBottomEm) * fs
+            firstBaseline = text.minY + (text.height - blockH) / 2 + P.inkTopEm * fs
+            blockW = min(text.width, fs * max(pageMaxEm, P.referenceWidthEm))
+            if blockW < text.width - 1 {
+                let dx = (text.width - blockW) / 2
+                frame = frame.insetBy(dx: dx, dy: 0)
+                text = text.insetBy(dx: dx, dy: 0)
+            }
+        }
+        let font = pf.font(for: page, size: fs)!
+        let boxX = text.midX - blockW / 2
+        var out: [LaidOutLine] = []
+        for (i, ln) in lines.enumerated() {
+            let baseline = firstBaseline + pitch * CGFloat(i)
+            // صف السطر: يتوسط حول منتصف ارتفاع الحروف (للتظليل واللمس ورؤوس السور)
+            let row = CGRect(x: boxX, y: baseline - 0.30 * fs - pitch / 2, width: blockW, height: pitch)
+            guard ln.kind == .text, let gl = qp.lines[ln.line] else {
+                out.append(ornamentLine(ln, row: row, fs: fs * 0.95))
+                continue
+            }
+            var l = pageFontLine(gl.glyphs, font: font)
+            var w = width(l)
+            let short = isOpening || (natural[ln.line] ?? 0) < pageMaxEm * P.shortLineRatio
+            if !short, w < blockW - 0.5, let j = CTLineCreateJustifiedLine(l, 1.0, Double(blockW)) {
+                // الفرق صغير جداً (الكلمات مرسومة بعرضها المطبوع): يوزَّع على المسافات بين الكلمات
+                l = j
+                w = width(j)
+            }
+            out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
+                                   rowRect: row, segments: pageFontSegments(gl), fontSize: fs,
+                                   displayText: gl.glyphs.map(String.init).joined(separator: " "),
+                                   usesPageFont: true, glyphCount: gl.glyphs.count))
+        }
+        if isOpening {
+            let top = (out.first?.inkRect.minY ?? text.minY) - pad
+            let bottom = (out.last?.inkRect.maxY ?? text.maxY) + pad
+            frame = CGRect(x: boxX - pad * 1.2, y: top, width: blockW + pad * 2.4, height: bottom - top)
+        }
+        let footer = CGRect(x: frame.minX, y: size.height - footerH, width: frame.width, height: footerH)
+        return MushafPageLayout(page: page, size: size, fontSize: fs, textRect: text, frameRect: frame,
+                                footerRect: footer, lines: out, isOpening: isOpening)
+    }
+
+    // MARK: الخط القرآني الرسمي (احتياطي إن تعذر خط الصفحة): فراغات معتدلة فقط، بلا أي تطويل
+
+    private static func makeWithUnicodeFont(page: Int, lines: [PageLine], size: CGSize) -> MushafPageLayout {
+        let M = MushafMetrics.self
+        let isOpening = page <= 2
+        var (frame, text, pad, footerH) = frames(size)
         let ref: CGFloat = 100
         let normalFs = min(text.width / M.referenceWidthEm, text.height / 15 / M.pitchEm)
         let textLines = lines.filter { $0.kind == .text }
@@ -112,7 +269,6 @@ struct MushafPageLayout {
         } else {
             fs = min(text.width / max(pageMaxEm, M.referenceWidthEm), text.height / 15 / M.pitchEm)
             pitch = text.height / 15
-            // عرض كتلة النص يطابق أطول سطر فعلياً، فتتقارب الإطارات من النص دون فراغات جانبية كبيرة
             let blockW = min(text.width, fs * max(pageMaxEm, M.referenceWidthEm))
             box = CGRect(x: text.midX - blockW / 2, y: text.minY, width: blockW, height: text.height)
             top = text.minY
@@ -122,52 +278,26 @@ struct MushafPageLayout {
                 text = text.insetBy(dx: dx, dy: 0)
             }
         }
-
         var out: [LaidOutLine] = []
         for (i, ln) in lines.enumerated() {
             let row = CGRect(x: box.minX, y: top + pitch * CGFloat(i), width: box.width, height: pitch)
+            guard ln.kind == .text else {
+                out.append(ornamentLine(ln, row: row, fs: fs))
+                continue
+            }
             let baseline = row.minY + (pitch - (M.inkAboveEm + M.inkBelowEm) * fs) / 2 + M.inkAboveEm * fs
             let t = trimmed(ln.text)
-            let len = (t as NSString).length
-            let segs = QuranStore.segments(for: ln).compactMap { s -> AyahSegment? in
-                let end = min(NSMaxRange(s.range), len)
-                return end > s.range.location ? AyahSegment(ayahID: s.ayahID, range: NSRange(location: s.range.location, length: end - s.range.location)) : nil
+            var l = line(t, size: fs)
+            var w = width(l)
+            let spaces = CGFloat(t.filter { $0 == " " }.count)
+            if !isOpening, spaces > 0, w > row.width * 0.45 {
+                let target = min(row.width, w + spaces * M.maxExtraGapEm * fs)
+                if target - w > 0.5, let j = CTLineCreateJustifiedLine(l, 1.0, Double(target)) { l = j; w = width(j) }
             }
-            switch ln.kind {
-            case .header:
-                var hs = fs * 0.8
-                var l = line(t, size: hs)
-                if width(l) > row.width * 0.62 { hs *= row.width * 0.62 / width(l); l = line(t, size: hs) }
-                let w = width(l)
-                let y = row.midY + (1.172 - 0.586) / 2 * hs
-                out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: y), width: w,
-                                       rowRect: row, segments: [], fontSize: hs))
-            case .basmala:
-                let l = line(t, size: fs)
-                let w = width(l)
-                out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
-                                       rowRect: row, segments: [], fontSize: fs))
-            case .text:
-                if isOpening {
-                    let l = line(t, size: fs)
-                    let w = width(l)
-                    out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
-                                           rowRect: row, segments: segs, fontSize: fs, displayText: t))
-                    break
-                }
-                let r = KashidaJustifier.justify(t, fontSize: fs, target: row.width,
-                                                 makeLine: { line($0, size: fs) }, widthOf: { width($0) })
-                let mapped = segs.map { s -> AyahSegment in
-                    let a = KashidaJustifier.map(s.range.location, inserts: r.inserts)
-                    let b = KashidaJustifier.map(NSMaxRange(s.range), inserts: r.inserts)
-                    return AyahSegment(ayahID: s.ayahID, range: NSRange(location: a, length: b - a))
-                }
-                out.append(LaidOutLine(line: ln, ctLine: r.line, origin: CGPoint(x: row.midX - r.width / 2, y: baseline), width: r.width,
-                                       rowRect: row, segments: mapped, fontSize: fs, displayText: r.display,
-                                       kashidaCount: r.inserts.values.reduce(0, +), kashidaInserts: r.inserts))
-            }
+            out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
+                                   rowRect: row, segments: segments(ln, length: (t as NSString).length), fontSize: fs,
+                                   displayText: t))
         }
-
         if isOpening {
             frame = box.insetBy(dx: -pad * 1.2, dy: -pad * 1.0)
         }

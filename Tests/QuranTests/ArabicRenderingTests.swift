@@ -71,7 +71,7 @@ final class ArabicRenderingTests: XCTestCase {
             for p in 1...604 {
                 let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
                 let canvas = CGRect(origin: .zero, size: size)
-                var previous: CGRect?
+                var previous: (line: LaidOutLine, ink: CGRect)?
                 for ll in L.lines {
                     let ink = ll.inkRect
                     if !canvas.contains(ink) { problems.append("\(name) ص\(p) س\(ll.line.line): خارج حدود الصفحة") }
@@ -82,10 +82,13 @@ final class ArabicRenderingTests: XCTestCase {
                     if ll.line.kind == .text, ll.width > ll.rowRect.width + 0.5 {
                         problems.append("\(name) ص\(p) س\(ll.line.line): أعرض من السطر")
                     }
-                    if let prev = previous, prev.maxY > ink.minY + 0.5 {
-                        problems.append("\(name) ص\(p) س\(ll.line.line): تداخل مع السطر السابق بمقدار \(Int(prev.maxY - ink.minY))")
+                    if let prev = previous, prev.ink.maxY > ink.minY + 0.5 {
+                        // أسطر خط الصفحة متداخلة رأسياً بالتصميم كما في المطبوع: الفحص هنا بالنقاط الفعلية لا بالمستطيلات
+                        if !(prev.line.usesPageFont && ll.usesPageFont) || Self.inkCollides(prev.line, ll) {
+                            problems.append("\(name) ص\(p) س\(ll.line.line): تداخل مع السطر السابق")
+                        }
                     }
-                    previous = ink
+                    previous = (ll, ink)
                 }
                 if p > 2 { sizes.insert(Int((L.fontSize * 10).rounded())) }
             }
@@ -97,80 +100,100 @@ final class ArabicRenderingTests: XCTestCase {
         XCTAssertTrue(problems.isEmpty, "\(problems.count) مشكلة: \(problems.prefix(30))")
     }
 
-    /// محاذاة التطويل: لا يتغير حرف، وفراغات معتدلة، وكل الأسطر بعرض كامل تقريباً، على كل الأجهزة
-    func testKashidaJustificationPreservesTextAndFillsLines() {
-        var problems: [String] = []
-        for (name, container, spread) in Self.devices {
-            let size = MushafPageView.pageSize(in: container, inSpread: spread).size
-            var total = 0, notFull = 0, maxGapEm: CGFloat = 0
-            for p in 3...604 {
-                let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
-                for ll in L.lines where ll.line.kind == .text {
-                    total += 1
-                    let official = MushafPageLayout.trimmed(ll.line.text)
-                    // ١) إزالة التطويل تعيد السطر الرسمي حرفياً
-                    let stripped = KashidaJustifier.strip(ll.displayText, inserts: ll.kashidaInserts)
-                    if stripped.map({ Array($0.unicodeScalars) }) != Array(official.unicodeScalars) { problems.append("\(name) ص\(p) س\(ll.line.line): نص العرض يختلف عن الرسمي") }
-                    // ٣) لا تطويل في لفظ الجلالة ولا بين لام وألف ولا ملاصق لفراغ
-                    let d = ll.displayText
-                    // المضاف دائماً داخل الكلمة: لا يسبق فراغاً ولا يليه
-                    for (o, n) in ll.kashidaInserts where n > 0 {
-                        let ns = official as NSString
-                        if o <= 0 || o >= ns.length || ns.character(at: o) == 0x20 || ns.character(at: o - 1) == 0x20 {
-                            problems.append("\(name) ص\(p) س\(ll.line.line): تطويل في طرف كلمة")
-                        }
-                    }
-                    let ow = official.split(separator: " "), dw = d.split(separator: " ")
-                    if ow.count == dw.count {
-                        for (o, x) in zip(ow, dw) where o.unicodeScalars.contains(where: { $0.value == 0x06E4 }) && x.count != o.count {
-                            problems.append("\(name) ص\(p): تطويل في كلمة فيها خط السجدة")
-                        }
-                    } else { problems.append("\(name) ص\(p) س\(ll.line.line): عدد الكلمات تغيّر") }
-                    // ٤) الفراغ بين الكلمات معتدل
-                    let spaces = CGFloat(official.filter { $0 == " " }.count)
-                    if spaces > 0 {
-                        let unjustified = MushafPageLayout.width(MushafPageLayout.line(ll.displayText, size: ll.fontSize))
-                        let gap = (ll.width - unjustified) / spaces / ll.fontSize
-                        maxGapEm = max(maxGapEm, gap)
-                        if gap > 0.62 { problems.append("\(name) ص\(p) س\(ll.line.line): فراغ \(gap)em") }
-                    }
-                    if ll.width < ll.rowRect.width - 1 { notFull += 1 }
-                    // ٥) حد التطويل في الكلمة الواحدة
-                    for (o, x) in zip(official.split(separator: " "), d.split(separator: " "))
-                    where x.unicodeScalars.count - o.unicodeScalars.count > 6 {
-                        problems.append("\(name) ص\(p) س\(ll.line.line): تطويل زائد في كلمة")
-                    }
-                }
+    /// هل يلمس حبرُ سطرين حبرَ بعضهما؟ يُرسم كل سطر وحده في منطقة التداخل بدقة مضاعفة وتُقارن النقاط
+    static func inkCollides(_ a: LaidOutLine, _ b: LaidOutLine, scale: CGFloat = 3, threshold: UInt8 = 40) -> Bool {
+        let ia = a.inkRect, ib = b.inkRect
+        let region = CGRect(x: min(ia.minX, ib.minX), y: max(ia.minY, ib.minY),
+                            width: max(ia.maxX, ib.maxX) - min(ia.minX, ib.minX),
+                            height: min(ia.maxY, ib.maxY) - max(ia.minY, ib.minY))
+        guard region.height > 0, region.width > 0 else { return false }
+        let w = Int(ceil(region.width * scale)) + 2, h = Int(ceil(region.height * scale)) + 2
+        func mask(_ ll: LaidOutLine) -> [UInt8] {
+            var buf = [UInt8](repeating: 0, count: w * h)
+            buf.withUnsafeMutableBytes { raw in
+                let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+                ctx.translateBy(x: 0, y: CGFloat(h))
+                ctx.scaleBy(x: scale, y: -scale)
+                ctx.translateBy(x: -region.minX, y: -region.minY)
+                ctx.setFillColor(gray: 1, alpha: 1)
+                ctx.textMatrix = .identity
+                ctx.translateBy(x: ll.origin.x, y: ll.origin.y)
+                ctx.scaleBy(x: 1, y: -1)
+                ctx.textPosition = .zero
+                CTLineDraw(ll.ctLine, ctx)
             }
-            // الأسطر غير الممتلئة هي الأسطر القصيرة جداً فقط (آخر المصحف)
-            XCTAssertLessThanOrEqual(notFull, 30, "\(name): \(notFull) سطر غير ممتلئ من \(total)")
-            XCTAssertLessThanOrEqual(maxGapEm, 0.62, "\(name): أقصى فراغ \(maxGapEm)em")
+            return buf
         }
-        XCTAssertTrue(problems.isEmpty, "\(problems.count) مشكلة: \(problems.prefix(20))")
+        let ma = mask(a), mb = mask(b)
+        for i in 0..<(w * h) where ma[i] > threshold && mb[i] > threshold { return true }
+        return false
     }
 
-    /// وحدات محرك التطويل: لا تطويل في لفظ الجلالة، ولا بين اللام والألف، ولا بعد حرف لا يتصل بما بعده
-    func testKashidaCandidateRules() {
-        func cands(_ w: String) -> [KashidaJustifier.Candidate] {
-            KashidaJustifier.candidates(KashidaJustifier.clusters(Substring(w).unicodeScalars, startOffset: 0))
-        }
-        XCTAssertTrue(cands("ٱللَّهِ").isEmpty, "لفظ الجلالة")
-        XCTAssertTrue(cands("لِلَّهِ").isEmpty, "لفظ الجلالة")
-        XCTAssertTrue(cands("دَارُ").isEmpty, "حروف لا تتصل بما بعدها")
-        let sala = "ٱلصَّلَوٰةَ"
-        let offs = cands(sala).map(\.offset)
-        let ns = sala as NSString
-        for o in offs {
-            // الموضع بعد حرف أساس وكل حركاته، وليس قبل حركة
-            if o < ns.length, let u = Unicode.Scalar(ns.character(at: o)) {
-                XCTAssertNotEqual(u.properties.generalCategory, .nonspacingMark, "التطويل لا يفصل الحركة عن حرفها")
+    /// كل صفحات المصحف تُرسم بخط صفحتها الرسمي، وكل سطر يطابق آيات السطر في النص الرسمي بالترتيب
+    func testAllPagesUsePageFontAndMatchOfficialAyat() throws {
+        let pf = PageFonts.shared
+        XCTAssertTrue(pf.isAvailable, "خريطة خطوط الصفحات غير موجودة أو ناقصة")
+        for n in pf.fontNames { XCTAssertTrue(pf.verifyFont(named: n), "الخط \(n) غير مطابق لبصمته SHA-256") }
+        let size = CGSize(width: 393, height: 620)
+        var glyphs = 0, ends = 0
+        for p in 1...604 {
+            let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
+            for ll in L.lines where ll.line.kind == .text {
+                XCTAssertTrue(ll.usesPageFont, "ص\(p) س\(ll.line.line): لم يُرسم بخط الصفحة")
+                // آيات السطر بالترتيب = آيات السطر في النص الرسمي
+                let official = QuranStore.segments(for: ll.line).map(\.ayahID)
+                XCTAssertEqual(ll.segments.map(\.ayahID), official, "ص\(p) س\(ll.line.line): آيات السطر لا تطابق الرسمي")
+                // عدد نهايات الآيات في السطر = عدد علامات ۝ في السطر الرسمي
+                ends += ll.line.text.unicodeScalars.filter { $0.value == 0x06DD }.count
+                glyphs += ll.glyphCount
+                // لا رسم فارغ
+                for run in CTLineGetGlyphRuns(ll.ctLine) as! [CTRun] {
+                    let n = CTRunGetGlyphCount(run)
+                    var gs = [CGGlyph](repeating: 0, count: n)
+                    CTRunGetGlyphs(run, CFRange(location: 0, length: n), &gs)
+                    XCTAssertFalse(gs.contains(0), "ص\(p) س\(ll.line.line): رمز بلا رسم")
+                }
             }
         }
-        XCTAssertFalse(offs.isEmpty)
-        // لا تطويل بين اللام والألف (لام ألف)
-        XCTAssertTrue(cands("لَا").isEmpty, "لا تطويل بين اللام والألف")
-        XCTAssertTrue(KashidaJustifier.insertionOrder("يَخِرُّونَۤ لِلۡأَذۡقَانِۤ").isEmpty, "لا تطويل في كلمات خط السجدة")
-        XCTAssertTrue(cands("ٱلۡأَرۡضِ").allSatisfy { $0.offset != ("ٱلۡ" as NSString).length }, "لا تطويل بين اللام والألف")
+        XCTAssertEqual(ends, 6236)
+        XCTAssertEqual(glyphs, 83883, "عدد الرموز المرسومة يطابق تقرير الاستيراد")
+    }
+
+    /// لا فراغات مبالغ فيها: الكلمات مرسومة بعرضها المطبوع، والزيادة الموزعة على المسافات صغيرة جداً
+    func testPageFontWordSpacingIsNatural() {
+        for (name, container, spread) in Self.devices {
+            let size = MushafPageView.pageSize(in: container, inSpread: spread).size
+            var maxGap: CGFloat = 0, centered = 0
+            for p in 3...604 {
+                let L = MushafPageLayout.make(page: p, lines: store.lines(page: p), size: size)
+                guard let font = PageFonts.shared.font(for: p, size: L.fontSize) else { continue }
+                for ll in L.lines where ll.line.kind == .text && ll.usesPageFont {
+                    let gl = PageFonts.shared.page(p)!.lines[ll.line.line]!
+                    let natural = MushafPageLayout.width(MushafPageLayout.pageFontLine(gl.glyphs, font: font))
+                    if ll.width < ll.rowRect.width - 1 { centered += 1; continue }
+                    let gap = (ll.width - natural) / CGFloat(max(1, gl.glyphs.count - 1)) / L.fontSize
+                    maxGap = max(maxGap, gap)
+                }
+            }
+            XCTAssertLessThanOrEqual(maxGap, 0.2, "\(name): أقصى زيادة بين كلمتين \(maxGap)em")
+            XCTAssertLessThanOrEqual(centered, 25, "\(name): \(centered) سطر قصير في الوسط (المتوقع ١٩ تقريباً من المطبوع)")
+        }
+    }
+
+    /// لا يُضاف حرف التطويل إلى أي نص يُعرض، ولا يتغير النص الرسمي
+    func testNoArtificialTatweelAnywhere() throws {
+        let size = CGSize(width: 393, height: 620)
+        for p in 1...604 {
+            let lines = store.lines(page: p)
+            let L = MushafPageLayout.make(page: p, lines: lines, size: size)
+            for ll in L.lines {
+                if !ll.usesPageFont {
+                    XCTAssertEqual(ll.displayText, MushafPageLayout.trimmed(ll.line.text), "ص\(p) س\(ll.line.line): نص العرض تغيّر")
+                }
+                XCTAssertEqual(ll.line.text, lines.first { $0.line == ll.line.line }?.text)
+            }
+        }
     }
 
     /// كل آية في الصفحة يمكن لمسها وتظليلها

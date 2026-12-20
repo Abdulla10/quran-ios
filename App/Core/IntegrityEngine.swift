@@ -136,10 +136,27 @@ enum IntegrityEngine {
             guard checks.allSatisfy(\.passed) else {
                 return .failed("اكتُشف اختلاف في النص القرآني. لن يُعرض النص.", checks)
             }
+            // خطوط الصفحات (QCF4): رسمٌ فقط. إن لم تطابق خريطتها النص الرسمي تُعطَّل ويُرسم المصحف بالخط الرسمي
+            let pf = PageFonts.shared
+            let mismatch = pf.isAvailable ? pageFontMismatch(pf, lines: lines) : "الخريطة غير موجودة أو بصمتها لا تطابق"
+            if mismatch != nil { pf.disable() }
+            add("خطوط صفحات مصحف المدينة (١٤٤١هـ) مطابقة للنص الرسمي سطراً سطراً", mismatch == nil,
+                mismatch ?? "٦٠٤ صفحة — \(pf.edition)")
             return .verified(manifest, checks, store)
         } catch {
             add("قراءة الملفات", false, error.localizedDescription)
             return .failed("تعذر التحقق من الملفات الرسمية.", checks)
         }
+    }
+
+    /// كل سطر نص في المصحف الرسمي له سطر في خريطة خطوط الصفحات، بنفس الآيات وبالترتيب
+    static func pageFontMismatch(_ pf: PageFonts, lines: [PageLine]) -> String? {
+        for l in lines where l.kind == .text {
+            guard let gl = pf.page(l.page)?.lines[l.line] else { return "ص\(l.page) س\(l.line): لا يوجد في الخريطة" }
+            let mapAyat = gl.runs.map(\.ayahID)
+            let official = QuranStore.segments(for: l).map(\.ayahID)
+            if mapAyat != official { return "ص\(l.page) س\(l.line): الآيات لا تطابق" }
+        }
+        return nil
     }
 }
