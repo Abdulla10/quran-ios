@@ -142,7 +142,7 @@ final class ScreenshotTests: XCTestCase {
 
     /// صفحات المراجعة البصرية لمحاذاة التطويل والوضع الليلي (اختبار مستقل حتى لا يتجاوز الوقت المسموح)
     func testCaptureMushafPages() {
-        for (pg, theme) in [(293, "light"), (296, "light"), (299, "dark"), (296, "dark"), (604, "light")] {
+        for (pg, theme) in [(1, "light"), (2, "light"), (108, "light"), (109, "dark"), (293, "light"), (345, "light"), (577, "light"), (604, "light")] {
             let app = launch(["-lastPage", "\(pg)", "-theme", theme, "-readerMode", "mushaf"])
             sleep(2)
             shot("19-صفحة-\(pg)-\(theme)")
