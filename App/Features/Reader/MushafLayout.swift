@@ -31,6 +31,8 @@ enum PageFontMetrics {
     static let openingPitchEm: CGFloat = 2.1
     /// سطر أقصر من هذه النسبة من عرض الصفحة يُعرض في الوسط كما في المطبوع (آخر السور القصيرة)
     static let shortLineRatio: CGFloat = 0.93
+    /// أقصى تكبير لخط صفحة أضيق من العرض المرجعي
+    static let maxPageScale: CGFloat = 1.03
 }
 
 struct LaidOutLine {
@@ -197,12 +199,16 @@ struct MushafPageLayout {
             let blockH = (n - 1) * pitch + (P.inkTopEm + P.inkBottomEm) * fs
             firstBaseline = text.midY - blockH / 2 + P.inkTopEm * fs
         } else {
-            // حجم موحّد: ١٥ سطراً بتباعد ثابت تتسع للحبر كاملاً، وعرض مرجعي واحد لكل الصفحات
-            fs = min(text.width / max(pageMaxEm, P.referenceWidthEm), text.height / (14 * P.pitchEm + P.inkTopEm + P.inkBottomEm))
+            // حجم موحّد: عرض مرجعي واحد لكل الصفحات، و١٥ سطراً بتباعد ثابت تتسع للحبر كاملاً.
+            // الصفحة الأضيق من المرجع يُكبَّر خطها حتى ٣٪ فقط بدل توسيع الفراغات (أقصى زيادة بين كلمتين ≈ 0.15em)
+            let fsWidth = text.width / P.referenceWidthEm
+            let fsHeight = text.height / (14 * P.pitchEm + P.inkTopEm + P.inkBottomEm)
+            let grow = pageMaxEm < P.referenceWidthEm ? min(P.referenceWidthEm / pageMaxEm, P.maxPageScale) : P.referenceWidthEm / pageMaxEm
+            fs = min(fsWidth * grow, fsHeight)
             pitch = fs * P.pitchEm
             let blockH = 14 * pitch + (P.inkTopEm + P.inkBottomEm) * fs
             firstBaseline = text.minY + (text.height - blockH) / 2 + P.inkTopEm * fs
-            blockW = min(text.width, fs * max(pageMaxEm, P.referenceWidthEm))
+            blockW = min(text.width, fs * max(pageMaxEm, P.referenceWidthEm / P.maxPageScale))
             if blockW < text.width - 1 {
                 let dx = (text.width - blockW) / 2
                 frame = frame.insetBy(dx: dx, dy: 0)
@@ -306,24 +312,43 @@ struct MushafPageLayout {
                                 footerRect: footer, lines: out, isOpening: isOpening)
     }
 
-    /// السطر والآية عند نقطة معينة
-    func ayahID(at p: CGPoint) -> Int? {
-        guard let ll = lines.first(where: { $0.line.kind == .text && $0.rowRect.minY <= p.y && p.y < $0.rowRect.maxY }) else { return nil }
-        let idx = CTLineGetStringIndexForPosition(ll.ctLine, CGPoint(x: p.x - ll.origin.x, y: 0))
-        guard idx != kCFNotFound else { return ll.segments.first?.ayahID }
-        return ll.segments.first { NSLocationInRange(idx, $0.range) }?.ayahID
-            ?? (idx <= (ll.segments.first?.range.location ?? 0) ? ll.segments.first?.ayahID : ll.segments.last?.ayahID)
+    /// مواضع الرسوم الفعلية في السطر: لكل رسم موضعه في النص وحدوده الأفقية (بإحداثيات الصفحة)
+    static func glyphSpans(_ ll: LaidOutLine) -> [(index: Int, x0: CGFloat, x1: CGFloat)] {
+        var out: [(Int, CGFloat, CGFloat)] = []
+        for run in CTLineGetGlyphRuns(ll.ctLine) as! [CTRun] {
+            let n = CTRunGetGlyphCount(run)
+            guard n > 0 else { continue }
+            var pos = [CGPoint](repeating: .zero, count: n)
+            var adv = [CGSize](repeating: .zero, count: n)
+            var idx = [CFIndex](repeating: 0, count: n)
+            CTRunGetPositions(run, CFRange(location: 0, length: n), &pos)
+            CTRunGetAdvances(run, CFRange(location: 0, length: n), &adv)
+            CTRunGetStringIndices(run, CFRange(location: 0, length: n), &idx)
+            for k in 0..<n where adv[k].width > 0 {
+                out.append((idx[k], ll.origin.x + pos[k].x, ll.origin.x + pos[k].x + adv[k].width))
+            }
+        }
+        return out
     }
 
-    /// مستطيلات تظليل آية في كل سطر تظهر فيه
+    /// السطر والآية عند نقطة معينة: الرسم الذي تقع النقطة داخله فعلاً، وإلا أقرب رسم
+    func ayahID(at p: CGPoint) -> Int? {
+        guard let ll = lines.first(where: { $0.line.kind == .text && $0.rowRect.minY <= p.y && p.y < $0.rowRect.maxY }) else { return nil }
+        let spans = Self.glyphSpans(ll).filter { s in ll.segments.contains { NSLocationInRange(s.index, $0.range) } }
+        guard !spans.isEmpty else { return ll.segments.first?.ayahID }
+        let hit = spans.first { $0.x0 <= p.x && p.x < $0.x1 }
+            ?? spans.min { min(abs($0.x0 - p.x), abs($0.x1 - p.x)) < min(abs($1.x0 - p.x), abs($1.x1 - p.x)) }!
+        return ll.segments.first { NSLocationInRange(hit.index, $0.range) }?.ayahID
+    }
+
+    /// مستطيلات تظليل آية في كل سطر تظهر فيه (من حدود رسومها الفعلية)
     func highlightRects(for ayahID: Int) -> [CGRect] {
-        lines.flatMap { ll -> [CGRect] in
-            ll.segments.filter { $0.ayahID == ayahID }.map { seg in
-                let a = CTLineGetOffsetForStringIndex(ll.ctLine, seg.range.location, nil)
-                let b = CTLineGetOffsetForStringIndex(ll.ctLine, NSMaxRange(seg.range), nil)
-                let x0 = ll.origin.x + min(a, b), x1 = ll.origin.x + max(a, b)
-                return CGRect(x: x0, y: ll.rowRect.minY + 1, width: x1 - x0, height: ll.rowRect.height - 2)
-            }
+        lines.compactMap { ll -> CGRect? in
+            let segs = ll.segments.filter { $0.ayahID == ayahID }
+            guard !segs.isEmpty else { return nil }
+            let xs = Self.glyphSpans(ll).filter { s in segs.contains { NSLocationInRange(s.index, $0.range) } }
+            guard let x0 = xs.map(\.x0).min(), let x1 = xs.map(\.x1).max() else { return nil }
+            return CGRect(x: x0, y: ll.rowRect.minY + 1, width: x1 - x0, height: ll.rowRect.height - 2)
         }
     }
 }
