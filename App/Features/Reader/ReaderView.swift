@@ -15,7 +15,8 @@ struct ReaderView: View {
     @AppStorage(SettingsKey.fullScreenHintShown) private var hintShown = false
     @State private var fullScreen: Bool = {
         let d = UserDefaults.standard
-        let start = d.object(forKey: SettingsKey.startFullScreen) as? Bool ?? true
+        // قيمة الإعداد قد تأتي نصاً ("NO") من معاملات التشغيل، لذلك تُقرأ بـ bool(forKey:)
+        let start = d.object(forKey: SettingsKey.startFullScreen) == nil ? true : d.bool(forKey: SettingsKey.startFullScreen)
         return start && (d.string(forKey: SettingsKey.readerMode) ?? ReaderMode.mushaf.rawValue) == ReaderMode.mushaf.rawValue
     }()
     @State private var showGoTo = false
