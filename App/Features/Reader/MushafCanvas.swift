@@ -197,7 +197,8 @@ final class MushafCanvasView: UIView {
 
     // MARK: اللمس
     @objc private func tap(_ g: UITapGestureRecognizer) {
-        if let id = layout?.ayahID(at: g.location(in: self)) { onTapAyah?(id) }
+        // لمسة في أي مكان من الصفحة (يُمرَّر رقم الآية إن وُجدت، وإلا ٠)
+        onTapAyah?(layout?.ayahID(at: g.location(in: self)) ?? 0)
     }
 
     @objc private func longPress(_ g: UILongPressGestureRecognizer) {

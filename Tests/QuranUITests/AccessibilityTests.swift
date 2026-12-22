@@ -26,7 +26,7 @@ final class AccessibilityTests: XCTestCase {
     func testAccessibilityAuditLightAndDark() throws {
         for theme in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments += ["-lastPage", "50", "-theme", theme, "-readerMode", "mushaf"]
+            app.launchArguments += ["-startFullScreen", "NO", "-lastPage", "50", "-theme", theme, "-readerMode", "mushaf"]
             app.launch()
             XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
             sleep(2)

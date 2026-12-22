@@ -13,6 +13,7 @@ final class QuranUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        app.launchArguments += ["-startFullScreen", "NO"]
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120), "لم تظهر الواجهة الرئيسية بعد التحقق")
     }
@@ -35,7 +36,7 @@ final class QuranUITests: XCTestCase {
     /// التقليب من اليمين إلى اليسار: السحب نحو اليمين ينقل إلى الصفحة التالية كما في المصحف الورقي
     func testPageTurnDirectionIsRightToLeft() {
         app.terminate()
-        app.launchArguments += ["-lastPage", "50", "-readerMode", "mushaf"]
+        app.launchArguments += ["-startFullScreen", "NO", "-lastPage", "50", "-readerMode", "mushaf"]
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
         if XCUIDevice.shared.orientation.isLandscape { XCUIDevice.shared.orientation = .portrait }
@@ -49,7 +50,7 @@ final class QuranUITests: XCTestCase {
     /// الوضع الأفقي: على الآيباد تظهر صفحتان متقابلتان (الفردية يميناً)، وعلى الآيفون صفحة واحدة بلا قص
     func testLandscapeLayout() {
         app.terminate()
-        app.launchArguments += ["-lastPage", "50", "-readerMode", "mushaf"]
+        app.launchArguments += ["-startFullScreen", "NO", "-lastPage", "50", "-readerMode", "mushaf"]
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -73,10 +74,33 @@ final class QuranUITests: XCTestCase {
         XCTAssertTrue(tab(app, "المصحف").exists)
     }
 
+    /// المصحف يفتح بملء الشاشة مباشرة، ولمسة على الصفحة تُظهر القوائم ولمسة ثانية تخفيها، والضغط المطوّل يفتح خيارات الآية
+    func testOpensFullScreenAndTapTogglesBars() {
+        app.terminate()
+        let a = XCUIApplication()
+        a.launchArguments += ["-startFullScreen", "YES", "-fullScreenHintShown", "YES", "-lastPage", "50", "-readerMode", "mushaf"]
+        a.launch()
+        let page = a.descendants(matching: .any)["mushaf-page-50"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 180))
+        let splash = a.otherElements["splash"]
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: splash)], timeout: 60)
+        sleep(1)
+        let bookmark = a.buttons["bookmark-page"]
+        XCTAssertFalse(bookmark.exists && bookmark.isHittable, "القوائم يجب أن تكون مخفية عند الفتح")
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 5), "اللمس يُظهر القوائم")
+        XCTAssertTrue(tab(a, "الفهرس").waitForExistence(timeout: 5))
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: bookmark)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed, "لمسة ثانية تخفي القوائم")
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 1.2)
+        XCTAssertTrue(a.buttons["إغلاق"].waitForExistence(timeout: 5), "الضغط المطوّل يفتح خيارات الآية")
+    }
+
     /// زر العلامة المرجعية: الضغط يحفظ الصفحة ويظهر رسالة، والضغط مرة ثانية يشيلها
     func testBookmarkButtonTogglesAndShowsMessage() {
         app.terminate()
-        app.launchArguments += ["-lastPage", "77", "-readerMode", "mushaf"]
+        app.launchArguments += ["-startFullScreen", "NO", "-lastPage", "77", "-readerMode", "mushaf"]
         app.launch()
         XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 120))
         let splash = app.otherElements["splash"]

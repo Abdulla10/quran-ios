@@ -11,7 +11,13 @@ struct ReaderView: View {
     @AppStorage(SettingsKey.readerMode) private var modeRaw = ReaderMode.mushaf.rawValue
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
     @State private var selectedAyah: Ayah?
-    @State private var fullScreen = false
+    /// المصحف يفتح بملء الشاشة مباشرة؛ لمسة على الصفحة تُظهر القوائم وأخرى تخفيها
+    @AppStorage(SettingsKey.fullScreenHintShown) private var hintShown = false
+    @State private var fullScreen: Bool = {
+        let d = UserDefaults.standard
+        let start = d.object(forKey: SettingsKey.startFullScreen) as? Bool ?? true
+        return start && (d.string(forKey: SettingsKey.readerMode) ?? ReaderMode.mushaf.rawValue) == ReaderMode.mushaf.rawValue
+    }()
     @State private var showGoTo = false
     @State private var toast: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -49,7 +55,6 @@ struct ReaderView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(fullScreen ? .hidden : .visible, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .visible, for: .tabBar)
-            .statusBarHidden(fullScreen)
             .toolbar { if sizeClass != .regular { toolbarContent } }
             .miniPlayer(store: store, hidden: fullScreen)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -67,16 +72,6 @@ struct ReaderView: View {
                         .accessibilityIdentifier("bookmark-toast")
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if fullScreen {
-                    Button { withAnimation { fullScreen = false } } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .padding(10).background(.ultraThinMaterial, in: Circle())
-                    }
-                    .padding()
-                    .accessibilityLabel("الخروج من ملء الشاشة")
-                }
-            }
             .sheet(item: $selectedAyah) { a in
                 AyahActionsSheet(ayah: a, store: store, user: user)
                     .presentationDetents(sizeClass == .regular ? [.large] : [.medium, .large])
@@ -89,7 +84,15 @@ struct ReaderView: View {
                 }
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = keepAwake }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = keepAwake
+            if fullScreen && !hintShown && mode == .mushaf {
+                hintShown = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    showToast("المس الصفحة لإظهار القوائم • اضغط مطوّلاً على الآية لخياراتها", seconds: 4)
+                }
+            }
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: keepAwake) { UIApplication.shared.isIdleTimerDisabled = $0 }
         .onChange(of: app.readerPage) { p in
@@ -103,7 +106,7 @@ struct ReaderView: View {
 
     private func pageView(_ p: Int, inSpread: Bool) -> some View {
         MushafPageView(page: p, store: store, highlighted: highlighted, inSpread: inSpread,
-                       onTap: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) },
+                       onTap: { _ in withAnimation(.easeInOut(duration: 0.2)) { fullScreen.toggle() } },
                        onLongPress: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) })
     }
 
@@ -140,7 +143,6 @@ struct ReaderView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .background(Color.qBackground)
-        .ignoresSafeArea(edges: fullScreen ? .all : [])
     }
 
     private var pageBookmark: Bookmark? {
@@ -158,9 +160,9 @@ struct ReaderView: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    private func showToast(_ text: String) {
+    private func showToast(_ text: String, seconds: Double = 2.2) {
         withAnimation { toast = text }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             withAnimation { if toast == text { toast = nil } }
         }
     }
@@ -215,6 +217,7 @@ struct ReaderView: View {
         ToolbarItemGroup(placement: .navigationBarTrailing) {
             Button {
                 modeRaw = (mode == .mushaf ? ReaderMode.text : .mushaf).rawValue
+                fullScreen = false
             } label: { Image(systemName: mode == .mushaf ? "text.alignright" : "book") }
                 .accessibilityLabel(mode == .mushaf ? "القراءة النصية" : "عرض المصحف")
             Button { toggleBookmark() } label: {

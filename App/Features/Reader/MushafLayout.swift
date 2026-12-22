@@ -136,9 +136,10 @@ struct MushafPageLayout {
     /// إطار الصفحة ومساحة النص (مشترك بين الطريقتين)
     private static func frames(_ size: CGSize) -> (frame: CGRect, text: CGRect, pad: CGFloat, footerH: CGFloat) {
         let compact = size.width < 500
-        let outer = max(6, size.width * (compact ? 0.018 : 0.03))
+        // على الآيفون هوامش رفيعة ليكبر الخط قدر الإمكان (الإطار الذهبي باقٍ، والنص لا يلمسه — مفحوص في الاختبارات)
+        let outer = compact ? max(3, size.width * 0.008) : max(6, size.width * 0.03)
         let footerH = min(44, max(26, size.height * 0.045))
-        let pad = max(8, size.width * (compact ? 0.03 : 0.04))
+        let pad = compact ? max(6.5, size.width * 0.017) : max(8, size.width * 0.04)
         let frame = CGRect(x: outer, y: outer, width: size.width - outer * 2, height: size.height - outer - footerH)
         return (frame, frame.insetBy(dx: pad, dy: pad * 0.8), pad, footerH)
     }

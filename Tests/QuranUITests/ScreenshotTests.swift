@@ -3,11 +3,15 @@ import XCTest
 
 /// يلتقط صوراً حقيقية من داخل التطبيق وهو يعمل على المحاكي
 final class ScreenshotTests: XCTestCase {
-    private func launch(_ args: [String]) -> XCUIApplication {
+    private func launch(_ args: [String], fullScreen: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += args
+        app.launchArguments += ["-startFullScreen", fullScreen ? "YES" : "NO", "-fullScreenHintShown", "YES"] + args
         app.launch()
-        XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 180))
+        if fullScreen {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "mushaf-page-")).firstMatch.waitForExistence(timeout: 180))
+        } else {
+            XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 180))
+        }
         let splash = app.otherElements["splash"]
         let gone = NSPredicate(format: "exists == false")
         _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: splash)], timeout: 60)
@@ -143,7 +147,7 @@ final class ScreenshotTests: XCTestCase {
     /// صفحات المراجعة البصرية لمحاذاة التطويل والوضع الليلي (اختبار مستقل حتى لا يتجاوز الوقت المسموح)
     func testCaptureMushafPages() {
         for (pg, theme) in [(1, "light"), (2, "light"), (108, "light"), (109, "dark"), (293, "light"), (345, "light"), (577, "light"), (604, "light")] {
-            let app = launch(["-lastPage", "\(pg)", "-theme", theme, "-readerMode", "mushaf"])
+            let app = launch(["-lastPage", "\(pg)", "-theme", theme, "-readerMode", "mushaf"], fullScreen: true)
             sleep(2)
             shot("19-صفحة-\(pg)-\(theme)")
             app.terminate()

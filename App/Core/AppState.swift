@@ -27,6 +27,8 @@ enum SettingsKey {
     static let readerMode = "readerMode"
     static let textFontSize = "textFontSize"
     static let keepAwake = "keepAwake"
+    static let startFullScreen = "startFullScreen"
+    static let fullScreenHintShown = "fullScreenHintShown"
     static let reminderOn = "reminderOn"
     static let reminderHour = "reminderHour"
     static let reminderMinute = "reminderMinute"

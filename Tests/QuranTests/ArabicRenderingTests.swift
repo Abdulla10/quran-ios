@@ -12,6 +12,9 @@ final class ArabicRenderingTests: XCTestCase {
         ("iPhone SE", CGSize(width: 375, height: 548), false),
         ("iPhone 16", CGSize(width: 393, height: 660), false),
         ("iPhone 16 Pro Max", CGSize(width: 440, height: 745), false),
+        ("iPhone SE ملء الشاشة", CGSize(width: 375, height: 647), false),
+        ("iPhone 16 ملء الشاشة", CGSize(width: 393, height: 759), false),
+        ("iPhone 16 Pro Max ملء الشاشة", CGSize(width: 440, height: 860), false),
         ("iPhone أفقي", CGSize(width: 852, height: 300), false),
         ("iPad عمودي", CGSize(width: 1032, height: 1240), false),
         ("iPad أفقي (صفحتان)", CGSize(width: 688, height: 900), true),
@@ -63,6 +66,12 @@ final class ArabicRenderingTests: XCTestCase {
     }
 
     /// صفر قص وصفر تداخل: على كل الصفحات وكل المقاسات
+    /// خط المصحف على الآيفون بأكبر حجم يسمح به عرض الشاشة (هوامش رفيعة): لا يقل عن ٢١٫٥ نقطة على آيفون 16
+    func testPhoneFontIsLarge() {
+        let L = MushafPageLayout.make(page: 108, lines: store.lines(page: 108), size: CGSize(width: 393, height: 759))
+        XCTAssertGreaterThanOrEqual(L.fontSize, 21.5, "حجم الخط \(L.fontSize)")
+    }
+
     func testNoClippingNoOverlapOnAllPagesAndDevices() {
         var problems: [String] = []
         for (name, container, spread) in Self.devices {
@@ -75,8 +84,9 @@ final class ArabicRenderingTests: XCTestCase {
                 for ll in L.lines {
                     let ink = ll.inkRect
                     if !canvas.contains(ink) { problems.append("\(name) ص\(p) س\(ll.line.line): خارج حدود الصفحة") }
-                    if ink.minX < L.frameRect.minX - 0.5 || ink.maxX > L.frameRect.maxX + 0.5 {
-                        problems.append("\(name) ص\(p) س\(ll.line.line): يتجاوز الإطار أفقياً")
+                    // الحبر لا يلمس خط الإطار الذهبي الداخلي (على بعد 3.5 نقطة من الإطار الخارجي)
+                    if ink.minX < L.frameRect.minX + 4 || ink.maxX > L.frameRect.maxX - 4 {
+                        problems.append("\(name) ص\(p) س\(ll.line.line): يلمس الإطار أفقياً")
                     }
                     if ink.maxY > L.footerRect.minY + 0.5 { problems.append("\(name) ص\(p) س\(ll.line.line): يدخل في التذييل") }
                     if ll.line.kind == .text, ll.width > ll.rowRect.width + 0.5 {
