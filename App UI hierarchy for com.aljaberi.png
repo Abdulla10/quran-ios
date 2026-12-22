@@ -1,0 +1,43 @@
+Application, 0x10d055b70, pid: 25767, label: 'القرآن الكريم' <App element pid: 25767>
+  Window (Main), 0x10d05d780, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4397183824.3>
+    Other, 0x10d07d940, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4397161760.4>
+      Other, 0x10d07da60, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395761392.5>
+        Other, 0x10d05b7e0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4397800096.6>
+          Other, 0x10d05db60, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4394093536.7>
+            Other, 0x10d07db80, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395894064.11>
+              Other, 0x10d07dca0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395895840.13>
+                Other, 0x10d07ddc0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4394345360.19>
+                  Other, 0x10d07dee0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395900752.20>
+                    Other, 0x10d07e000, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395866224.26>
+                      Other, 0x10d07e120, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4396448208.27>
+                        Other, 0x10d07e240, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395974816.28>
+                          Other, 0x10d07e360, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4395975776.30>
+                            Other, 0x10d07e480, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4397650544.36>
+                              Other, 0x10d07e5a0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4397400192.41>
+                                Other, 0x10d07e6c0, {{0.0, 0.0}, {430.0, 932.0}} <AX element pid: 25767, elementOrHash.elementID: 4398512080.46>
+                                  CollectionView, 0x10d07e7e0, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4430718464.47>
+                                    Cell, 0x10d07e900, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4397704272.48>
+                                      Other, 0x10d07ea20, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4397404304.50>
+                                        Other, 0x10d07eb40, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4397705440.52>
+                                          Other, 0x10d07ec60, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4394279808.53>
+                                            Other, 0x10d07ed80, {{0.0, 59.0}, {430.0, 839.0}}, identifier: 'mushaf-page-50' <AX element pid: 25767, elementOrHash.elementID: 4394276816.54>
+                                              Other, 0x10d07eea0, {{0.0, 59.0}, {430.0, 839.0}} <AX element pid: 25767, elementOrHash.elementID: 4395861520.55>
+                                                Other, 0x10d07efc0, {{10.8, 73.3}, {408.5, 51.7}}, identifier: 'mushaf-line-50-1', label: 'سُورَةُ آلِ عِمۡرَانَ' <AX element pid: 25767, elementOrHash.elementID: 105553129691952.72>
+                                                StaticText, 0x10d07f0e0, {{10.8, 125.0}, {408.5, 51.7}}, identifier: 'mushaf-line-50-2', label: 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ' <AX element pid: 25767, elementOrHash.elementID: 105553129687344.73>
+                                                StaticText, 0x10d07f200, {{10.8, 176.7}, {408.5, 51.7}}, identifier: 'mushaf-line-50-3', label: 'الٓمٓ ۝١ ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُ ۝٢ نَزَّلَ عَلَيۡكَ ٱلۡكِتَٰبَ ' <AX element pid: 25767, elementOrHash.elementID: 105553129689264.74>
+                                                StaticText, 0x10d07f320, {{10.8, 228.4}, {408.5, 51.7}}, identifier: 'mushaf-line-50-4', label: 'بِٱلۡحَقِّ مُصَدِّقࣰا لِّمَا بَيۡنَ يَدَيۡهِ وَأَنزَلَ ٱلتَّوۡرَىٰةَ وَٱلۡإِنجِيلَ ۝٣ مِن ' <AX element pid: 25767, elementOrHash.elementID: 105553129686000.75>
+                                                StaticText, 0x10d07f440, {{10.8, 280.1}, {408.5, 51.7}}, identifier: 'mushaf-line-50-5', label: 'قَبۡلُ هُدࣰى لِّلنَّاسِ وَأَنزَلَ ٱلۡفُرۡقَانَۗ إِنَّ ٱلَّذِينَ كَفَرُواْ بِـَٔايَٰتِ ٱللَّهِ ' <AX element pid: 25767, elementOrHash.elementID: 105553129689552.76>
+                                                StaticText, 0x10d07f560, {{10.8, 331.8}, {408.5, 51.7}}, identifier: 'mushaf-line-50-6', label: 'لَهُمۡ عَذَابࣱ شَدِيدࣱۗ وَٱللَّهُ عَزِيزࣱ ذُو ٱنتِقَامٍ ۝٤ إِنَّ ٱللَّهَ لَا يَخۡفَىٰ ' <AX element pid: 25767, elementOrHash.elementID: 105553129687152.77>
+                                                StaticText, 0x10d07f680, {{10.8, 383.4}, {408.5, 51.7}}, identifier: 'mushaf-line-50-7', label: 'عَلَيۡهِ شَيۡءࣱ فِي ٱلۡأَرۡضِ وَلَا فِي ٱلسَّمَآءِ ۝٥ هُوَ ٱلَّذِي يُصَوِّرُكُمۡ ' <AX element pid: 25767, elementOrHash.elementID: 105553129687872.78>
+                                                StaticText, 0x10d07f7a0, {{10.8, 435.1}, {408.5, 51.7}}, identifier: 'mushaf-line-50-8', label: 'فِي ٱلۡأَرۡحَامِ كَيۡفَ يَشَآءُۚ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡعَزِيزُ ٱلۡحَكِيمُ ۝٦ هُوَ ' <AX element pid: 25767, elementOrHash.elementID: 105553129689312.79>
+                                                StaticText, 0x10d07f8c0, {{10.8, 486.8}, {408.5, 51.7}}, identifier: 'mushaf-line-50-9', label: 'ٱلَّذِيٓ أَنزَلَ عَلَيۡكَ ٱلۡكِتَٰبَ مِنۡهُ ءَايَٰتࣱ مُّحۡكَمَٰتٌ هُنَّ أُمُّ ' <AX element pid: 25767, elementOrHash.elementID: 105553129691808.80>
+                                                StaticText, 0x10d07f9e0, {{10.8, 538.5}, {408.5, 51.7}}, identifier: 'mushaf-line-50-10', label: 'ٱلۡكِتَٰبِ وَأُخَرُ مُتَشَٰبِهَٰتࣱۖ فَأَمَّا ٱلَّذِينَ فِي قُلُوبِهِمۡ زَيۡغࣱ فَيَتَّبِعُونَ ' <AX element pid: 25767, elementOrHash.elementID: 105553129692240.81>
+                                                StaticText, 0x10d07fb00, {{10.8, 590.2}, {408.5, 51.7}}, identifier: 'mushaf-line-50-11', label: 'مَا تَشَٰبَهَ مِنۡهُ ٱبۡتِغَآءَ ٱلۡفِتۡنَةِ وَٱبۡتِغَآءَ تَأۡوِيلِهِۦۖ وَمَا يَعۡلَمُ تَأۡوِيلَهُۥٓ ' <AX element pid: 25767, elementOrHash.elementID: 105553129694256.82>
+                                                StaticText, 0x10d07fc20, {{10.8, 641.9}, {408.5, 51.7}}, identifier: 'mushaf-line-50-12', label: 'إِلَّا ٱللَّهُۗ وَٱلرَّٰسِخُونَ فِي ٱلۡعِلۡمِ يَقُولُونَ ءَامَنَّا بِهِۦ كُلࣱّ مِّنۡ عِندِ ' <AX element pid: 25767, elementOrHash.elementID: 105553129688016.83>
+                                                StaticText, 0x10d07fd90, {{10.8, 693.6}, {408.5, 51.7}}, identifier: 'mushaf-line-50-13', label: 'رَبِّنَاۗ وَمَا يَذَّكَّرُ إِلَّآ أُوْلُواْ ٱلۡأَلۡبَٰبِ ۝٧ رَبَّنَا لَا تُزِغۡ قُلُوبَنَا بَعۡدَ ' <AX element pid: 25767, elementOrHash.elementID: 105553129692528.84>
+                                                StaticText, 0x10d07feb0, {{10.8, 745.3}, {408.5, 51.7}}, identifier: 'mushaf-line-50-14', label: 'إِذۡ هَدَيۡتَنَا وَهَبۡ لَنَا مِن لَّدُنكَ رَحۡمَةًۚ إِنَّكَ أَنتَ ٱلۡوَهَّابُ ۝٨ رَبَّنَآ ' <AX element pid: 25767, elementOrHash.elementID: 105553129688304.85>
+                                                StaticText, 0x10d07ffd0, {{10.8, 797.0}, {408.5, 51.7}}, identifier: 'mushaf-line-50-15', label: 'إِنَّكَ جَامِعُ ٱلنَّاسِ لِيَوۡمࣲ لَّا رَيۡبَ فِيهِۚ إِنَّ ٱللَّهَ لَا يُخۡلِفُ ٱلۡمِيعَادَ ۝٩ ' <AX element pid: 25767, elementOrHash.elementID: 105553129690704.86>
+                                    Other, 0x10d0800f0, {{-24.0, 59.0}, {30.0, 839.0}}, label: 'شريط تمرير رأسي, ‏604 صفحات', value: ‏0‎%‎ <AX element pid: 25767, elementOrHash.elementID: 4393805696.49>
+                                      Other, 0x10d080210, {{3.0, 62.0}, {3.0, 745.3}} <AX element pid: 25767, elementOrHash.elementID: 4393806160.51>
+                                    Other, 0x10d080330, {{-24.0, 59.0}, {30.0, 839.0}}, label: 'شريط تمرير رأسي, ‏604 صفحات', value: ‏0‎%‎ <AX element pid: 25767, elementOrHash.elementID: 4393805696.49>
+                                      Other, 0x10d080450, {{3.0, 62.0}, {3.0, 745.3}} <AX element pid: 25767, elementOrHash.elementID: 4393806160.51>

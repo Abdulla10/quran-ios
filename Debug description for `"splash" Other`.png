@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'com.aljaberi.quran'
+  ↪︎Find: Descendants matching type Other
+    ↪︎Find: Elements matching predicate '"splash" IN identifiers'
