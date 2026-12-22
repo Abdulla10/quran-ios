@@ -33,6 +33,8 @@ enum PageFontMetrics {
     static let shortLineRatio: CGFloat = 0.93
     /// أقصى تكبير لخط صفحة أضيق من العرض المرجعي
     static let maxPageScale: CGFloat = 1.03
+    /// أقل مسافة بين حبر النص والإطار الخارجي (خط الإطار الداخلي على 3.5 نقطة)
+    static let inkFrameGap: CGFloat = 4.5
 }
 
 struct LaidOutLine {
@@ -227,15 +229,35 @@ struct MushafPageLayout {
                 out.append(ornamentLine(ln, row: row, fs: fs * 0.95))
                 continue
             }
-            var l = pageFontLine(gl.glyphs, font: font)
+            let base = pageFontLine(gl.glyphs, font: font)
+            var l = base
             var w = width(l)
             let short = isOpening || (natural[ln.line] ?? 0) < pageMaxEm * P.shortLineRatio
-            if !short, w < blockW - 0.5, let j = CTLineCreateJustifiedLine(l, 1.0, Double(blockW)) {
-                // الفرق صغير جداً (الكلمات مرسومة بعرضها المطبوع): يوزَّع على المسافات بين الكلمات
-                l = j
-                w = width(j)
+            func justify(_ target: CGFloat) {
+                l = base; w = width(base)
+                if !short, w < target - 0.5, let j = CTLineCreateJustifiedLine(base, 1.0, Double(target)) {
+                    // الفرق صغير جداً (الكلمات مرسومة بعرضها المطبوع): يوزَّع على المسافات بين الكلمات
+                    l = j
+                    w = width(j)
+                }
             }
-            out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: row.midX - w / 2, y: baseline), width: w,
+            justify(blockW)
+            var x0 = row.midX - w / 2
+            if !isOpening {
+                // بعض الكلمات في طرف السطر يمتد حبرها خارج عرضها (ذيل حرف أو علامة):
+                // يُضيَّق السطر أو يُزاح قليلاً حتى لا يلمس الحبر خط الإطار الذهبي
+                let lo = frame.minX + P.inkFrameGap, hi = frame.maxX - P.inkFrameGap
+                var b = CTLineGetBoundsWithOptions(l, .useGlyphPathBounds)
+                let overL = max(0, lo - (x0 + b.minX)), overR = max(0, (x0 + b.maxX) - hi)
+                if overL + overR > 0 {
+                    justify(blockW - overL - overR)
+                    b = CTLineGetBoundsWithOptions(l, .useGlyphPathBounds)
+                    x0 = row.midX - w / 2
+                    if x0 + b.minX < lo { x0 = lo - b.minX }
+                    if x0 + b.maxX > hi { x0 = hi - b.maxX }
+                }
+            }
+            out.append(LaidOutLine(line: ln, ctLine: l, origin: CGPoint(x: x0, y: baseline), width: w,
                                    rowRect: row, segments: pageFontSegments(gl), fontSize: fs,
                                    displayText: gl.glyphs.map(String.init).joined(separator: " "),
                                    usesPageFont: true, glyphCount: gl.glyphs.count))
