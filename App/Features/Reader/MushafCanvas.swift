@@ -11,6 +11,7 @@ final class MushafCanvasView: UIView {
     var footer: PageFooter? { didSet { setNeedsDisplay() } }
     var highlighted: Set<Int> = [] { didSet { if oldValue != highlighted { setNeedsDisplay() } } }
     var onTapAyah: ((Int) -> Void)?
+    var layoutVersion = -1
     var onLongPressAyah: ((Int) -> Void)?
 
     override init(frame: CGRect) {
@@ -33,12 +34,8 @@ final class MushafCanvasView: UIView {
     override func draw(_ rect: CGRect) {
         guard let L = layout, let ctx = UIGraphicsGetCurrentContext() else { return }
         let tc = traitCollection
-        let gold = Palette.frame.resolvedColor(with: tc)
-        let textColor = Palette.quranText.resolvedColor(with: tc)
-
-        drawPageFrame(ctx, L.frameRect, gold, ornate: L.isOpening)
-
         // التظليل خلف النص فلا يخفي أي حركة
+        let gold = Palette.frame.resolvedColor(with: tc)
         let hlFill = Palette.highlight.resolvedColor(with: tc).cgColor
         let hlStroke = gold.withAlphaComponent(0.55).cgColor
         for id in highlighted {
@@ -48,10 +45,22 @@ final class MushafCanvasView: UIView {
                 ctx.addPath(p); ctx.setStrokeColor(hlStroke); ctx.setLineWidth(0.8); ctx.strokePath()
             }
         }
+        // الصفحة نفسها (الإطار والنص والتذييل) صورة جاهزة: تُرسم مرة وتُحفظ، والصفحات المجاورة تُجهَّز مسبقاً في الخلفية
+        let scale = window?.screen.scale ?? UIScreen.main.scale
+        let image = MushafPageCache.image(layout: L, footer: footer, style: tc.userInterfaceStyle, scale: scale)
+        image.draw(in: CGRect(origin: .zero, size: L.size))
+    }
+
+    /// رسم محتوى الصفحة كاملاً عدا التظليل (آمن خارج الخيط الرئيسي)
+    static func renderContent(_ ctx: CGContext, _ L: MushafPageLayout, _ footer: PageFooter?, _ tc: UITraitCollection) {
+        let gold = Palette.frame.resolvedColor(with: tc)
+        let textColor = Palette.quranText.resolvedColor(with: tc)
+
+        drawPageFrame(tc, ctx, L.frameRect, gold, ornate: L.isOpening)
 
         for ll in L.lines where ll.line.kind == .header {
             let textWidth = CGFloat(CTLineGetTypographicBounds(ll.ctLine, nil, nil, nil))
-            drawSuraHeader(ctx, ll.rowRect.insetBy(dx: 0, dy: ll.rowRect.height * 0.09), gold, textWidth: textWidth)
+            drawSuraHeader(tc, ctx, ll.rowRect.insetBy(dx: 0, dy: ll.rowRect.height * 0.09), gold, textWidth: textWidth)
         }
 
         ctx.textMatrix = .identity
@@ -74,10 +83,10 @@ final class MushafCanvasView: UIView {
         }
         ctx.setTextDrawingMode(.fill)
 
-        if let footer { drawFooter(ctx, L.footerRect, footer, gold) }
+        if let footer { drawFooter(tc, ctx, L.footerRect, footer, gold) }
     }
 
-    private func star(center c: CGPoint, radius r: CGFloat) -> UIBezierPath {
+    private static func star(center c: CGPoint, radius r: CGFloat) -> UIBezierPath {
         let p = UIBezierPath()
         for k in 0..<16 {
             let a = Double(k) * .pi / 8 - .pi / 2
@@ -89,7 +98,7 @@ final class MushafCanvasView: UIView {
         return p
     }
 
-    private func drawPageFrame(_ ctx: CGContext, _ r: CGRect, _ gold: UIColor, ornate: Bool) {
+    private static func drawPageFrame(_ tc: UITraitCollection, _ ctx: CGContext, _ r: CGRect, _ gold: UIColor, ornate: Bool) {
         let radius: CGFloat = ornate ? min(r.width, r.height) * 0.06 : 4
         ctx.saveGState()
         gold.withAlphaComponent(0.9).setStroke()
@@ -110,7 +119,7 @@ final class MushafCanvasView: UIView {
         }
         if ornate {
             for c in [CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.midX, y: r.maxY)] {
-                Palette.pageSurface.resolvedColor(with: traitCollection).setFill()
+                Palette.pageSurface.resolvedColor(with: tc).setFill()
                 star(center: c, radius: 9).fill()
                 gold.setStroke()
                 let st = star(center: c, radius: 9); st.lineWidth = 1; st.stroke()
@@ -121,8 +130,8 @@ final class MushafCanvasView: UIView {
 
     /// زخرفة اسم السورة: إطار بنهايتين مدببتين، ولوحة وسطى صافية للاسم، وشريط نجوم على الجانبين.
     /// اللوحة الوسطى تُحسب من عرض الاسم الفعلي فلا تتداخل الزخرفة مع النص.
-    private func drawSuraHeader(_ ctx: CGContext, _ r: CGRect, _ gold: UIColor, textWidth: CGFloat) {
-        let surface = Palette.pageSurface.resolvedColor(with: traitCollection)
+    private static func drawSuraHeader(_ tc: UITraitCollection, _ ctx: CGContext, _ r: CGRect, _ gold: UIColor, textWidth: CGFloat) {
+        let surface = Palette.pageSurface.resolvedColor(with: tc)
         let h = r.height
         let tip = h * 0.38
         func cartouche(_ rr: CGRect, _ t: CGFloat) -> UIBezierPath {
@@ -171,8 +180,7 @@ final class MushafCanvasView: UIView {
         ctx.restoreGState()
     }
 
-    private func drawFooter(_ ctx: CGContext, _ r: CGRect, _ f: PageFooter, _ gold: UIColor) {
-        let tc = traitCollection
+    private static func drawFooter(_ tc: UITraitCollection, _ ctx: CGContext, _ r: CGRect, _ f: PageFooter, _ gold: UIColor) {
         let secondary = Palette.secondaryText.resolvedColor(with: tc)
         let size = max(10, min(14, r.height * 0.34))
         let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: secondary]
@@ -228,12 +236,18 @@ struct MushafCanvas: UIViewRepresentable {
     let highlighted: Set<Int>
     var onTap: (Int) -> Void
     var onLongPress: (Int) -> Void
+    var store: QuranStore? = nil
 
     func makeUIView(context: Context) -> MushafCanvasView { MushafCanvasView() }
 
     func updateUIView(_ v: MushafCanvasView, context: Context) {
-        if v.layout?.page != page || v.layout?.size != size {
-            v.layout = MushafPageLayout.make(page: page, lines: lines, size: size)
+        if v.layout?.page != page || v.layout?.size != size || v.layoutVersion != MushafPageCache.version {
+            v.layoutVersion = MushafPageCache.version
+            v.layout = MushafPageCache.layout(page: page, lines: lines, size: size)
+        }
+        if let store {
+            MushafPageCache.prefetch(around: page, size: size, store: store,
+                                     style: v.traitCollection.userInterfaceStyle, scale: UIScreen.main.scale)
         }
         if v.footer != footer { v.footer = footer }
         v.highlighted = highlighted

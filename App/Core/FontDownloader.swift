@@ -46,6 +46,7 @@ final class FontDownloader: ObservableObject {
             }
         }
         state = failed ? .failed : .done
+        MushafPageCache.invalidate()
         version += 1
     }
 

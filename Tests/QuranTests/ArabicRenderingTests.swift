@@ -301,3 +301,23 @@ final class ArabicRenderingTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(checked, 114 * Self.devices.count, "كل رؤوس السور فُحصت")
     }
 }
+
+/// التقليب السلس: الصفحات المجاورة تُجهَّز في الخلفية، فعرضها بعد ذلك لا يحتاج حساباً ولا رسماً
+final class PageCacheTests: XCTestCase {
+    func testNeighbourPagesArePrerendered() throws {
+        let store = try QuranStore(directory: XCTUnwrap(IntegrityEngine.dataDirectory))
+        let size = CGSize(width: 393, height: 759)
+        MushafPageCache.prefetch(around: 300, size: size, store: store, style: .light, scale: 3)
+        let exp = expectation(description: "prefetch")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 8) { exp.fulfill() }
+        wait(for: [exp], timeout: 10)
+        for p in [298, 299, 301, 302] {
+            let t0 = CFAbsoluteTimeGetCurrent()
+            let L = MushafPageCache.layout(page: p, lines: store.lines(page: p), size: size)
+            let img = MushafPageCache.image(layout: L, footer: MushafPageCache.footer(page: p, store: store), style: .light, scale: 3)
+            let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+            XCTAssertLessThan(ms, 5, "ص\(p): \(ms)ms — يجب أن تكون جاهزة مسبقاً")
+            XCTAssertEqual(img.size, size)
+        }
+    }
+}

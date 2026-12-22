@@ -25,12 +25,7 @@ struct MushafPageView: View {
         return (CGSize(width: w, height: h), true)
     }
 
-    private var footer: PageFooter {
-        let first = store.lines(page: page).first { $0.kind == .text }?.firstAyahID.flatMap { store.ayah(id: $0) }
-        return PageFooter(juz: first.map { "الجزء \(ArabicNumber.string($0.juz))" } ?? "",
-                          suraName: store.suras(onPage: page).map(\.name).joined(separator: " · "),
-                          pageNumber: ArabicNumber.string(page))
-    }
+    private var footer: PageFooter { MushafPageCache.footer(page: page, store: store) }
 
     var body: some View {
         GeometryReader { geo in
@@ -38,7 +33,7 @@ struct MushafPageView: View {
             let size = fit.size
             let card = fit.card
             let canvas = MushafCanvas(page: page, lines: store.lines(page: page), footer: footer, size: size,
-                                      highlighted: highlighted, onTap: onTap, onLongPress: onLongPress)
+                                      highlighted: highlighted, onTap: onTap, onLongPress: onLongPress, store: store)
                 .frame(width: size.width, height: size.height)
                 .background(
                     RoundedRectangle(cornerRadius: card ? 10 : 0, style: .continuous)
