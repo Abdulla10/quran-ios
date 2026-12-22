@@ -181,7 +181,8 @@ final class ArabicRenderingTests: XCTestCase {
                 for ll in L.lines where ll.line.kind == .text && ll.usesPageFont {
                     let gl = PageFonts.shared.page(p)!.lines[ll.line.line]!
                     let natural = MushafPageLayout.width(MushafPageLayout.pageFontLine(gl.glyphs, font: font))
-                    if ll.width < ll.rowRect.width - 1 { centered += 1; continue }
+                    // سطر قصير في المطبوع: يُرسم بعرضه الطبيعي في الوسط (السطر المضيَّق قليلاً لإبعاد حبر طرفه عن الإطار ليس منها)
+                    if ll.width <= natural + 0.5 && natural < ll.rowRect.width * 0.95 { centered += 1; continue }
                     let gap = (ll.width - natural) / CGFloat(max(1, gl.glyphs.count - 1)) / L.fontSize
                     maxGap = max(maxGap, gap)
                 }
