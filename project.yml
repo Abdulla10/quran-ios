@@ -29,10 +29,6 @@ targets:
         buildPhase: resources
       - path: App/Resources/Fonts/QuranHafs.ttf
         buildPhase: resources
-      # خطوط صفحات مصحف المدينة ١٤٤١هـ (QCF4) — تُحمَّل عند الحاجة بعد التحقق من بصمتها
-      - path: App/Resources/Fonts/QCF4
-        type: folder
-        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
@@ -59,7 +55,12 @@ targets:
   QuranTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/QuranTests]
+    sources:
+      - Tests/QuranTests
+      # خطوط صفحات المصحف (QCF4) لاختبارات الرسم فقط؛ التطبيق ينزّلها أول مرة ولا يحملها في الحزمة
+      - path: App/Resources/Fonts/QCF4
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: Quran
     settings:

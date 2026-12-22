@@ -9,6 +9,10 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         if fullScreen {
             XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "mushaf-page-")).firstMatch.waitForExistence(timeout: 180))
+            // أول تشغيل ينزّل خطوط صفحات المصحف؛ الصور تُلتقط بعد اكتمالها
+            let dl = app.descendants(matching: .any)["fonts-downloading"].firstMatch
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dl)], timeout: 300)
+            XCTAssertFalse(app.descendants(matching: .any)["fonts-failed"].firstMatch.exists, "تعذر تنزيل الخطوط")
         } else {
             XCTAssertTrue(tab(app, "المصحف").waitForExistence(timeout: 180))
         }

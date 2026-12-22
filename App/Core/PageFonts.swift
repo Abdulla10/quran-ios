@@ -9,6 +9,8 @@ import Foundation
 ///   مع النص الرسمي سطراً سطراً، فإن اختلف شيء توقف الاستيراد.
 /// - النص الرسمي يبقى المرجع للبحث والنسخ والقراءة الصوتية وإمكانية الوصول؛ هذه الخطوط للرسم فقط.
 /// - قبل استخدام أي خط يُتحقق من بصمته SHA-256 المسجلة في الخريطة؛ إن اختلفت لا يُستخدم وتُعرض الصفحة بالخط الرسمي.
+/// - الخطوط لا تُضمَّن في التطبيق (حجمها ٩٥ ميغا يمنع تثبيته من متاجر التوقيع على الجوال)، بل تُنزَّل أول مرة
+///   مضغوطة من إصدار المشروع على GitHub (fonts-qcf4)، ويُتحقق من بصمة كل ملف بعد فك ضغطه قبل حفظه واستخدامه.
 final class PageFonts {
     struct Line {
         /// رموز الكلمات بالترتيب (من اليمين)، رمز لكل كلمة أو علامة
@@ -29,6 +31,11 @@ final class PageFonts {
     private var pages: [Int: Page]
     private let fontHashes: [String: String]
     private let fontsDirectory: URL?
+    /// مكان الخطوط المنزّلة (لا تُنسخ احتياطياً إلى iCloud)
+    static var downloadDirectory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("QCF4", isDirectory: true)
+    }
     private var descriptors: [String: CTFontDescriptor] = [:]
     private var rejected: Set<String> = []
     private let lock = NSLock()
@@ -36,7 +43,7 @@ final class PageFonts {
     var isAvailable: Bool { lock.lock(); defer { lock.unlock() }; return pages.count == 604 }
 
     init(dataDirectory: URL? = IntegrityEngine.dataDirectory,
-         fontsDirectory: URL? = Bundle.main.resourceURL?.appendingPathComponent("QCF4")) {
+         fontsDirectory: URL? = nil) {
         self.fontsDirectory = fontsDirectory
         guard let url = dataDirectory?.appendingPathComponent("qcf4_pages.json"),
               let data = try? Data(contentsOf: url),
@@ -94,12 +101,58 @@ final class PageFonts {
 
     var fontNames: [String] { fontHashes.keys.sorted() }
 
+    /// المجلدات التي يُبحث فيها عن الخطوط: المجلد المحدد، ثم الخطوط المنزّلة، ثم أي حزمة فيها مجلد QCF4 (حزمة الاختبارات)
+    private var searchDirectories: [URL] {
+        var dirs: [URL] = []
+        if let d = fontsDirectory { dirs.append(d) }
+        if let d = Self.downloadDirectory { dirs.append(d) }
+        if let t = ProcessInfo.processInfo.environment["XCTestBundlePath"] {
+            dirs.append(URL(fileURLWithPath: t).appendingPathComponent("QCF4"))
+        }
+        for b in Bundle.allBundles {
+            if let d = b.resourceURL?.appendingPathComponent("QCF4"), FileManager.default.fileExists(atPath: d.path) { dirs.append(d) }
+        }
+        return dirs
+    }
+
+    private func fileURL(_ name: String) -> URL? {
+        searchDirectories.map { $0.appendingPathComponent("\(name).ttf") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// الخطوط غير الموجودة على الجهاز بعد
+    func missingFonts() -> [String] { fontNames.filter { fileURL($0) == nil } }
+
+    var expectedHashes: [String: String] { fontHashes }
+
+    /// فك ضغط خط منزَّل (xz) والتحقق من بصمته ثم حفظه. لا يُحفظ أي ملف لا تطابق بصمته.
+    @discardableResult
+    func install(name: String, compressed: Data, into directory: URL? = PageFonts.downloadDirectory) -> Bool {
+        guard let expected = fontHashes[name], let dir = directory,
+              let data = try? (compressed as NSData).decompressed(using: .lzma) as Data,
+              Self.sha256(data) == expected else { return false }
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var url = dir.appendingPathComponent("\(name).ttf")
+            try data.write(to: url, options: .atomic)
+            var rv = URLResourceValues(); rv.isExcludedFromBackup = true
+            try? url.setResourceValues(rv)
+        } catch { return false }
+        lock.lock(); rejected.remove(name); lock.unlock()
+        return true
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func descriptor(_ name: String) -> CTFontDescriptor? {
         lock.lock(); defer { lock.unlock() }
         if let d = descriptors[name] { return d }
         if rejected.contains(name) { return nil }
-        guard let url = fontsDirectory?.appendingPathComponent("\(name).ttf"),
-              let data = try? Data(contentsOf: url),
+        // ملف غير موجود بعد (لم يُنزَّل): لا يُسجَّل رفضاً حتى يُستخدم حين يصل
+        guard let url = fileURL(name) else { return nil }
+        guard let data = try? Data(contentsOf: url),
               let expected = fontHashes[name],
               SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expected,
               let list = CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [CTFontDescriptor],

@@ -79,6 +79,8 @@ final class AppState: ObservableObject {
         outcome = result
         // تجهيز الفهارس في الخلفية حتى تفتح فوراً
         if case .verified(_, _, let store) = result {
+            // خطوط صفحات المصحف تُنزَّل أول مرة فقط ثم تعمل بلا إنترنت
+            FontDownloader.shared.startIfNeeded()
             Task.detached(priority: .utility) {
                 _ = store.pageStarts()
                 _ = store.juzList()

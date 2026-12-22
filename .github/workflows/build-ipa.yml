@@ -51,6 +51,22 @@ jobs:
           echo "$PROFILE_BASE64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/quran.mobileprovision
           echo "SIGNING=1" >> $GITHUB_ENV
 
+      - name: Publish page fonts (release "fonts-qcf4")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # خطوط صفحات المصحف تُنشر مرة واحدة مضغوطة (xz)؛ التطبيق ينزّلها أول مرة ويتحقق من بصمتها
+          n=$(gh release view fonts-qcf4 --json assets -q '.assets|length' 2>/dev/null || echo 0)
+          if [ "$n" != "47" ]; then
+            command -v xz >/dev/null || brew install xz
+            mkdir -p build/fonts-xz
+            for f in App/Resources/Fonts/QCF4/*.ttf; do xz -6 -c "$f" > "build/fonts-xz/$(basename "$f").xz"; done
+            gh release view fonts-qcf4 >/dev/null 2>&1 || gh release create fonts-qcf4 --latest=false \
+              --title "خطوط صفحات مصحف المدينة ١٤٤١هـ (QCF4)" \
+              --notes "خطوط صفحات مصحف المدينة النبوية — الإصدار الرابع ١٤٤١هـ، حقوقها لمجمع الملك فهد لطباعة المصحف الشريف. مضغوطة بصيغة xz؛ التطبيق يتحقق من بصمة SHA-256 لكل خط بعد فك الضغط قبل استخدامه."
+            gh release upload fonts-qcf4 build/fonts-xz/*.xz --clobber
+          fi
+
       - name: Build, test and export IPA
         env:
           MODE: ipa

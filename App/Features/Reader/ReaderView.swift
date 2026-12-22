@@ -13,6 +13,7 @@ struct ReaderView: View {
     @State private var selectedAyah: Ayah?
     /// المصحف يفتح بملء الشاشة مباشرة؛ لمسة على الصفحة تُظهر القوائم وأخرى تخفيها
     @AppStorage(SettingsKey.fullScreenHintShown) private var hintShown = false
+    @ObservedObject private var fonts = FontDownloader.shared
     @State private var fullScreen: Bool = {
         let d = UserDefaults.standard
         // قيمة الإعداد قد تأتي نصاً ("NO") من معاملات التشغيل، لذلك تُقرأ بـ bool(forKey:)
@@ -47,7 +48,10 @@ struct ReaderView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 switch mode {
-                case .mushaf: mushaf
+                case .mushaf:
+                    mushaf
+                        .id(fonts.version)
+                        .overlay(alignment: .top) { FontDownloadBanner(downloader: fonts).padding(.top, 6) }
                 case .text: TextReaderView(store: store, user: user, sura: currentSuraForPage?.id ?? 1, onSelect: { selectedAyah = $0 })
                 }
             }
