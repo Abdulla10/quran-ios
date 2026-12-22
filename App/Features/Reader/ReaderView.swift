@@ -21,6 +21,10 @@ struct ReaderView: View {
         return start && (d.string(forKey: SettingsKey.readerMode) ?? ReaderMode.mushaf.rawValue) == ReaderMode.mushaf.rawValue
     }()
     @State private var showGoTo = false
+    /// في ملء الشاشة: لمسة على الصفحة تُظهر قوائم شفافة فوق الصفحة (الصفحة لا تتحرك ولا يتغير حجمها)
+    @State private var showControls = false
+    @AppStorage(SettingsKey.theme) private var themeRaw = ThemeChoice.system.rawValue
+    @Environment(\.colorScheme) private var colorScheme
     @State private var toast: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -52,6 +56,7 @@ struct ReaderView: View {
                     mushaf
                         .id(fonts.version)
                         .overlay(alignment: .top) { FontDownloadBanner(downloader: fonts).padding(.top, 6) }
+                        .overlay { if fullScreen && showControls { immersiveControls.transition(.opacity) } }
                 case .text: TextReaderView(store: store, user: user, sura: currentSuraForPage?.id ?? 1, onSelect: { selectedAyah = $0 })
                 }
             }
@@ -94,7 +99,7 @@ struct ReaderView: View {
             if fullScreen && !hintShown && mode == .mushaf {
                 hintShown = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                    showToast("المس الصفحة لإظهار القوائم • اضغط مطوّلاً على الآية لخياراتها", seconds: 4)
+                    showToast("المس الصفحة لإظهار القائمة • اضغط مطوّلاً على الآية لخياراتها", seconds: 4)
                 }
             }
         }
@@ -103,6 +108,7 @@ struct ReaderView: View {
         .onChange(of: app.readerPage) { p in
             app.savePosition(p)
         }
+        .onChange(of: app.tab) { _ in showControls = false }
         .onChange(of: audio.currentAyahID) { id in
             guard let id, let a = store.ayah(id: id), a.page != app.readerPage, mode == .mushaf else { return }
             withAnimation { app.readerPage = a.page }
@@ -111,7 +117,11 @@ struct ReaderView: View {
 
     private func pageView(_ p: Int, inSpread: Bool) -> some View {
         MushafPageView(page: p, store: store, highlighted: highlighted, inSpread: inSpread,
-                       onTap: { _ in withAnimation(.easeInOut(duration: 0.2)) { fullScreen.toggle() } },
+                       onTap: { _ in
+                           withAnimation(.easeInOut(duration: 0.2)) {
+                               if fullScreen { showControls.toggle() } else { fullScreen = true }
+                           }
+                       },
                        onLongPress: { id in app.highlightedAyahID = id; selectedAyah = store.ayah(id: id) })
     }
 
@@ -232,6 +242,85 @@ struct ReaderView: View {
             .accessibilityLabel(pageBookmark == nil ? "إضافة علامة مرجعية للصفحة" : "إزالة العلامة المرجعية للصفحة")
             .accessibilityIdentifier("bookmark-page")
         }
+    }
+
+
+    // MARK: قوائم ملء الشاشة (شفافة فوق الصفحة)
+
+    private var pageJuz: Int? { store.ayat(page: app.readerPage).first?.juz }
+
+    private var immersiveControls: some View {
+        VStack(spacing: 0) {
+            // شريط علوي: السورة · رقم الصفحة · الجزء
+            HStack {
+                Text(pageTitle).lineLimit(1)
+                Spacer()
+                Text("صفحة \(ArabicNumber.string(app.readerPage))").monospacedDigit()
+                Spacer()
+                Text(pageJuz.map { "الجزء \(ArabicNumber.string($0))" } ?? "")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .background(Color.black.opacity(0.72))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("immersive-top")
+
+            // الوسط يبقى للصفحة: لمسة عليه تخفي القوائم
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showControls = false } }
+
+            // لوحة الأزرار السفلية
+            VStack(spacing: 0) {
+                controlRow {
+                    controlButton("الفهرس", "list.bullet.rectangle") { app.tab = .index }
+                    controlButton("البحث", "magnifyingglass") { app.tab = .search }
+                    controlButton("الاستماع", "headphones") { app.tab = .listen }
+                }
+                Divider().overlay(Color.white.opacity(0.15))
+                controlRow {
+                    controlButton(pageBookmark == nil ? "حفظ علامة" : "إزالة العلامة",
+                                  pageBookmark == nil ? "bookmark" : "bookmark.fill",
+                                  tint: pageBookmark == nil ? .white : .qGold, id: "bookmark-page") { toggleBookmark() }
+                    controlButton("انتقال", "arrow.uturn.left.circle") { showGoTo = true }
+                    controlButton("القراءة النصية", "text.alignright") {
+                        modeRaw = ReaderMode.text.rawValue
+                        fullScreen = false
+                        showControls = false
+                    }
+                }
+                Divider().overlay(Color.white.opacity(0.15))
+                controlRow {
+                    controlButton(colorScheme == .dark ? "الوضع النهاري" : "الوضع الليلي",
+                                  colorScheme == .dark ? "sun.max" : "moon") {
+                        themeRaw = (colorScheme == .dark ? ThemeChoice.light : .dark).rawValue
+                    }
+                    controlButton("المزيد", "ellipsis.circle") { app.tab = .more }
+                    controlButton("إخفاء", "chevron.down") { showControls = false }
+                }
+            }
+            .padding(.bottom, 4)
+            .background(Color.black.opacity(0.78).ignoresSafeArea(edges: .bottom))
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    private func controlRow<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 0) { content() }.frame(maxWidth: .infinity)
+    }
+
+    private func controlButton(_ title: String, _ icon: String, tint: Color = .white, id: String? = nil,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.title3).foregroundColor(tint)
+                Text(title).font(.footnote.weight(.medium)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id ?? title)
     }
 
 }

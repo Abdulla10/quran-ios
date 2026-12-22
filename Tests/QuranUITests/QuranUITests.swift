@@ -87,9 +87,14 @@ final class QuranUITests: XCTestCase {
         sleep(1)
         let bookmark = a.buttons["bookmark-page"]
         XCTAssertFalse(bookmark.exists && bookmark.isHittable, "القوائم يجب أن تكون مخفية عند الفتح")
+        let before = page.frame
+        XCTAssertFalse(a.tabBars.firstMatch.exists && a.tabBars.firstMatch.isHittable, "لا شريط تبويب في ملء الشاشة")
         page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         XCTAssertTrue(bookmark.waitForExistence(timeout: 5), "اللمس يُظهر القوائم")
         XCTAssertTrue(tab(a, "الفهرس").waitForExistence(timeout: 5))
+        XCTAssertTrue(a.descendants(matching: .any)["immersive-top"].exists, "شريط السورة والصفحة فوق")
+        XCTAssertEqual(page.frame, before, "القوائم فوق الصفحة ولا تحرّكها")
+        XCTAssertFalse(a.tabBars.firstMatch.exists && a.tabBars.firstMatch.isHittable, "القائمة الشفافة بدل شريط التبويب")
         page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: bookmark)
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed, "لمسة ثانية تخفي القوائم")

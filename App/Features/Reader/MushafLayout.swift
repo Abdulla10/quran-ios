@@ -33,6 +33,8 @@ enum PageFontMetrics {
     static let shortLineRatio: CGFloat = 0.93
     /// أقصى تكبير لخط صفحة أضيق من العرض المرجعي
     static let maxPageScale: CGFloat = 1.03
+    /// أقصى تباعد بين الأسطر عند توزيعها على ارتفاع الصفحة
+    static let maxPitchEm: CGFloat = 2.4
     /// أقل مسافة بين حبر النص والإطار الخارجي (خط الإطار الداخلي على 3.5 نقطة)
     static let inkFrameGap: CGFloat = 4.5
 }
@@ -208,7 +210,9 @@ struct MushafPageLayout {
             let fsHeight = text.height / (14 * P.pitchEm + P.inkTopEm + P.inkBottomEm)
             let grow = pageMaxEm < P.referenceWidthEm ? min(P.referenceWidthEm / pageMaxEm, P.maxPageScale) : P.referenceWidthEm / pageMaxEm
             fs = min(fsWidth * grow, fsHeight)
-            pitch = fs * P.pitchEm
+            // إذا كان العرض هو الذي حدّ الخط (الجوال بملء الشاشة) توزَّع الأسطر على ارتفاع الصفحة كله
+            // بدل ترك فراغ فوق النص وتحته — كما في المصحف المطبوع. لا يزيد التباعد عن 2.4em.
+            pitch = min(max(fs * P.pitchEm, (text.height - (P.inkTopEm + P.inkBottomEm) * fs) / 14), fs * P.maxPitchEm)
             let blockH = 14 * pitch + (P.inkTopEm + P.inkBottomEm) * fs
             firstBaseline = text.minY + (text.height - blockH) / 2 + P.inkTopEm * fs
             blockW = min(text.width, fs * max(pageMaxEm, P.referenceWidthEm / P.maxPageScale))
